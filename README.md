@@ -525,6 +525,7 @@ Load an existing session (replays session history)
 local hermes = require("hermes")
 local Autocommand = hermes.Autocommand
 local McpServerType = hermes.McpServerType
+local SystemPromptMode = hermes.SystemPromptMode
 local session_id = "some-session-id"
 
 -- call signature (uses defaults)
@@ -534,6 +535,13 @@ hermes.load_session(session_id)
 hermes.load_session(session_id, {
   cwd = ".", -- path to load the session from (optional, defaults to either project root or current directory)
   additional_directories = {}, -- more directories to include in addition to the root directory (relative paths are relative to cwd)
+  system_prompt = { -- client-provided system instructions (requires agent capability)
+    mode = SystemPromptMode.append, -- "append" (default) or "override"
+    content = {
+      "You are a code review specialist.",
+      "Focus on security, correctness, and performance.",
+    },
+  },
   mcp_servers = {
     { -- Http or Sse MCP server definition
       type = McpServerType.http, -- or "sse"
@@ -581,6 +589,7 @@ Resume an existing session (without replaying the session history)
 local hermes = require("hermes")
 local Autocommand = hermes.Autocommand
 local McpServerType = hermes.McpServerType
+local SystemPromptMode = hermes.SystemPromptMode
 local session_id = "some-session-id"
 
 -- call signature (uses defaults)
@@ -590,7 +599,14 @@ hermes.resume_session(session_id)
 hermes.resume_session(session_id, {
   cwd = ".", -- path to load the session from (optional, defaults to either project root or current directory)
   additional_directories = {}, -- more directories to include in addition to the root directory (relative paths are relative to cwd)
-  mcp_Servers = {
+  system_prompt = { -- client-provided system instructions (requires agent capability)
+    mode = SystemPromptMode.append, -- "append" (default) or "override"
+    content = {
+      "You are a code review specialist.",
+      "Focus on security, correctness, and performance.",
+    },
+  },
+  mcp_servers = {
     { -- Http or Sse MCP server definition
       type = McpServerType.http, -- or "sse"
       name = "Human readable name for MCP server",

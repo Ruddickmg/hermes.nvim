@@ -331,6 +331,11 @@ Options: ~
                               root directory (relative paths are relative
                               to cwd)
     • mcpServers: Array of MCP server configurations
+    • system_prompt: Client-provided system instructions (table with
+                     `mode` = "append"|"override", default "append", and
+                     `content` = string[]). Requires agent capability
+                     `sessionCapabilities.systemPrompt`; re-send on
+                     load/resume (Hermes does not persist it)
     • cancel: Cancel session(s) before deleting them (default: true,
               delete_session only)
 
