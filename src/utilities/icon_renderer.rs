@@ -374,151 +374,7 @@ mod tests {
     }
 
     #[test]
-    fn map_font_family_serif() {
-        assert_eq!(
-            map_font_family(&usvg::FontFamily::Serif),
-            usvg::fontdb::Family::Serif
-        );
-    }
-
-    #[test]
-    fn map_font_family_sans_serif() {
-        assert_eq!(
-            map_font_family(&usvg::FontFamily::SansSerif),
-            usvg::fontdb::Family::SansSerif
-        );
-    }
-
-    #[test]
-    fn map_font_family_cursive() {
-        assert_eq!(
-            map_font_family(&usvg::FontFamily::Cursive),
-            usvg::fontdb::Family::Cursive
-        );
-    }
-
-    #[test]
-    fn map_font_family_fantasy() {
-        assert_eq!(
-            map_font_family(&usvg::FontFamily::Fantasy),
-            usvg::fontdb::Family::Fantasy
-        );
-    }
-
-    #[test]
-    fn map_font_family_monospace() {
-        assert_eq!(
-            map_font_family(&usvg::FontFamily::Monospace),
-            usvg::fontdb::Family::Monospace
-        );
-    }
-
-    #[test]
-    fn map_font_family_named() {
-        assert_eq!(
-            map_font_family(&usvg::FontFamily::Named("Arial".to_string())),
-            usvg::fontdb::Family::Name("Arial")
-        );
-    }
-
-    #[test]
-    fn map_font_stretch_ultra_condensed() {
-        assert_eq!(
-            map_font_stretch(usvg::FontStretch::UltraCondensed),
-            usvg::fontdb::Stretch::UltraCondensed
-        );
-    }
-
-    #[test]
-    fn map_font_stretch_extra_condensed() {
-        assert_eq!(
-            map_font_stretch(usvg::FontStretch::ExtraCondensed),
-            usvg::fontdb::Stretch::ExtraCondensed
-        );
-    }
-
-    #[test]
-    fn map_font_stretch_condensed() {
-        assert_eq!(
-            map_font_stretch(usvg::FontStretch::Condensed),
-            usvg::fontdb::Stretch::Condensed
-        );
-    }
-
-    #[test]
-    fn map_font_stretch_semi_condensed() {
-        assert_eq!(
-            map_font_stretch(usvg::FontStretch::SemiCondensed),
-            usvg::fontdb::Stretch::SemiCondensed
-        );
-    }
-
-    #[test]
-    fn map_font_stretch_normal() {
-        assert_eq!(
-            map_font_stretch(usvg::FontStretch::Normal),
-            usvg::fontdb::Stretch::Normal
-        );
-    }
-
-    #[test]
-    fn map_font_stretch_semi_expanded() {
-        assert_eq!(
-            map_font_stretch(usvg::FontStretch::SemiExpanded),
-            usvg::fontdb::Stretch::SemiExpanded
-        );
-    }
-
-    #[test]
-    fn map_font_stretch_expanded() {
-        assert_eq!(
-            map_font_stretch(usvg::FontStretch::Expanded),
-            usvg::fontdb::Stretch::Expanded
-        );
-    }
-
-    #[test]
-    fn map_font_stretch_extra_expanded() {
-        assert_eq!(
-            map_font_stretch(usvg::FontStretch::ExtraExpanded),
-            usvg::fontdb::Stretch::ExtraExpanded
-        );
-    }
-
-    #[test]
-    fn map_font_stretch_ultra_expanded() {
-        assert_eq!(
-            map_font_stretch(usvg::FontStretch::UltraExpanded),
-            usvg::fontdb::Stretch::UltraExpanded
-        );
-    }
-
-    #[test]
-    fn map_font_style_normal() {
-        assert_eq!(
-            map_font_style(usvg::FontStyle::Normal),
-            usvg::fontdb::Style::Normal
-        );
-    }
-
-    #[test]
-    fn map_font_style_italic() {
-        assert_eq!(
-            map_font_style(usvg::FontStyle::Italic),
-            usvg::fontdb::Style::Italic
-        );
-    }
-
-    #[test]
-    fn map_font_style_oblique() {
-        assert_eq!(
-            map_font_style(usvg::FontStyle::Oblique),
-            usvg::fontdb::Style::Oblique
-        );
-    }
-
-    #[test]
-    fn render_svg_with_text_exercises_font_selector() {
+    fn render_svg_with_text_uses_font_resolver() {
         let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
             <text x="0" y="8" font-family="ZZZDoesNotExist" font-size="8" fill="#000000">X</text>
         </svg>"##;
@@ -527,28 +383,22 @@ mod tests {
     }
 
     #[test]
-    fn font_selector_fallback_reached_without_system_fonts() {
-        let mut fontdb = usvg::fontdb::Database::new();
+    fn font_resolver_renders_text_without_system_fonts() {
+        let mut db = usvg::fontdb::Database::new();
         if !DEJAVU_SANS_MONO.is_empty() {
-            fontdb.load_font_data(DEJAVU_SANS_MONO.to_vec());
+            db.load_font_data(DEJAVU_SANS_MONO.to_vec());
         }
-        let fontdb = std::sync::Arc::new(fontdb);
-
-        let font_resolver = usvg::FontResolver {
-            select_font: custom_font_selector(),
-            select_fallback: usvg::FontResolver::default_fallback_selector(),
+        let font_resolver = usvg::FontdbResolver::new(move || db);
+        let resolvers = usvg::Resolvers {
+            font: &font_resolver,
+            ..usvg::Resolvers::default()
         };
-
-        let opt = usvg::Options {
-            fontdb,
-            font_resolver,
-            ..usvg::Options::default()
-        };
+        let opt = usvg::Options::default();
 
         let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
             <text x="0" y="8" font-family="ZZZDoesNotExist" font-size="8" fill="#000000">X</text>
         </svg>"##;
-        let result = usvg::Tree::from_str(svg, &opt);
+        let result = usvg::Tree::from_str(svg, &opt, &resolvers);
         assert!(result.is_ok());
     }
 

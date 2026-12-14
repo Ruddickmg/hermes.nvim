@@ -198,8 +198,7 @@ mod tests {
         AgentCapabilities, AuthMethodTerminal, McpCapabilities, PromptCapabilities,
         SessionAdditionalDirectoriesCapabilities, SessionCapabilities, SessionDeleteCapabilities,
         SessionForkCapabilities, SessionListCapabilities, SessionResumeCapabilities,
-        SessionSystemPromptCapabilities, SessionSystemPromptModeCapabilities,
-        SessionSystemPromptOverrideCapabilities,
+        SessionSystemPromptCapabilities,
     };
     use pretty_assertions::assert_eq;
 
