@@ -105,82 +105,13 @@ fn extract_font_from_zip(data: &[u8]) -> Result<Vec<u8>, Box<dyn std::error::Err
     Ok(bytes)
 }
 
-fn make_svg_options(font_data: &[u8]) -> usvg::Options<'static> {
-    let mut fontdb = usvg::fontdb::Database::new();
-    fontdb.load_system_fonts();
+fn make_font_resolver(font_data: &[u8]) -> usvg::FontdbResolver {
+    let mut db = usvg::fontdb::Database::new();
+    db.load_system_fonts();
     if !font_data.is_empty() {
-        fontdb.load_font_data(font_data.to_vec());
+        db.load_font_data(font_data.to_vec());
     }
-
-    let font_resolver = usvg::FontResolver {
-        select_font: custom_font_selector(),
-        select_fallback: usvg::FontResolver::default_fallback_selector(),
-    };
-
-    usvg::Options {
-        fontdb: std::sync::Arc::new(fontdb),
-        font_resolver,
-        ..usvg::Options::default()
-    }
-}
-
-fn custom_font_selector() -> usvg::FontSelectionFn<'static> {
-    Box::new(
-        move |font: &usvg::Font, fontdb: &mut std::sync::Arc<usvg::fontdb::Database>| {
-            let families: Vec<usvg::fontdb::Family> = font
-                .families()
-                .iter()
-                .map(|f| match f {
-                    usvg::FontFamily::Serif => usvg::fontdb::Family::Serif,
-                    usvg::FontFamily::SansSerif => usvg::fontdb::Family::SansSerif,
-                    usvg::FontFamily::Cursive => usvg::fontdb::Family::Cursive,
-                    usvg::FontFamily::Fantasy => usvg::fontdb::Family::Fantasy,
-                    usvg::FontFamily::Monospace => usvg::fontdb::Family::Monospace,
-                    usvg::FontFamily::Named(s) => usvg::fontdb::Family::Name(s),
-                })
-                .collect();
-
-            let mut all_families = families;
-            all_families.push(usvg::fontdb::Family::Serif);
-
-            let stretch = match font.stretch() {
-                usvg::FontStretch::UltraCondensed => usvg::fontdb::Stretch::UltraCondensed,
-                usvg::FontStretch::ExtraCondensed => usvg::fontdb::Stretch::ExtraCondensed,
-                usvg::FontStretch::Condensed => usvg::fontdb::Stretch::Condensed,
-                usvg::FontStretch::SemiCondensed => usvg::fontdb::Stretch::SemiCondensed,
-                usvg::FontStretch::Normal => usvg::fontdb::Stretch::Normal,
-                usvg::FontStretch::SemiExpanded => usvg::fontdb::Stretch::SemiExpanded,
-                usvg::FontStretch::Expanded => usvg::fontdb::Stretch::Expanded,
-                usvg::FontStretch::ExtraExpanded => usvg::fontdb::Stretch::ExtraExpanded,
-                usvg::FontStretch::UltraExpanded => usvg::fontdb::Stretch::UltraExpanded,
-            };
-
-            let style = match font.style() {
-                usvg::FontStyle::Normal => usvg::fontdb::Style::Normal,
-                usvg::FontStyle::Italic => usvg::fontdb::Style::Italic,
-                usvg::FontStyle::Oblique => usvg::fontdb::Style::Oblique,
-            };
-
-            let query = usvg::fontdb::Query {
-                families: &all_families,
-                weight: usvg::fontdb::Weight(font.weight()),
-                stretch,
-                style,
-            };
-
-            if let Some(id) = fontdb.query(&query) {
-                return Some(id);
-            }
-
-            let fallback = [usvg::fontdb::Family::Name("DejaVu Sans Mono")];
-            fontdb.query(&usvg::fontdb::Query {
-                families: &fallback,
-                weight: usvg::fontdb::Weight(font.weight()),
-                stretch,
-                style,
-            })
-        },
-    )
+    usvg::FontdbResolver::new(move || db)
 }
 
 fn prerender_icons(out_dir: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
@@ -188,7 +119,12 @@ fn prerender_icons(out_dir: &std::path::Path) -> Result<(), Box<dyn std::error::
     let registry: serde_json::Value = serde_json::from_str(registry_json)?;
 
     let font_data = download_font(out_dir);
-    let svg_opt = make_svg_options(&font_data);
+    let svg_opt = usvg::Options::default();
+    let font_resolver = make_font_resolver(&font_data);
+    let resolvers = usvg::Resolvers {
+        font: &font_resolver,
+        ..usvg::Resolvers::default()
+    };
 
     let dest_path = out_dir.join("prerendered_icons.rs");
 
@@ -207,7 +143,7 @@ fn prerender_icons(out_dir: &std::path::Path) -> Result<(), Box<dyn std::error::
             Some(u) => u,
             None => continue,
         };
-        match render_agent_icon(icon_url, &svg_opt) {
+        match render_agent_icon(icon_url, &svg_opt, &resolvers) {
             Some(pixels) => {
                 let pixel_str = pixels
                     .iter()
@@ -235,12 +171,16 @@ fn prerender_icons(out_dir: &std::path::Path) -> Result<(), Box<dyn std::error::
     Ok(())
 }
 
-fn render_agent_icon(url: &str, opt: &usvg::Options) -> Option<Vec<u8>> {
+fn render_agent_icon(
+    url: &str,
+    opt: &usvg::Options,
+    resolvers: &usvg::Resolvers<'_>,
+) -> Option<Vec<u8>> {
     if let Ok(icons_dir) = std::env::var("HERMES_ICONS_DIR") {
         let filename = url.rsplit('/').next().unwrap_or(url);
         let local_path = std::path::Path::new(&icons_dir).join(filename);
         if let Ok(svg_data) = std::fs::read_to_string(&local_path) {
-            return render_svg_to_alpha(&svg_data, opt);
+            return render_svg_to_alpha(&svg_data, opt, resolvers);
         }
     }
 
@@ -248,11 +188,15 @@ fn render_agent_icon(url: &str, opt: &usvg::Options) -> Option<Vec<u8>> {
     let body = response.body_mut().read_to_vec().ok()?;
     let svg_data = String::from_utf8(body).ok()?;
 
-    render_svg_to_alpha(&svg_data, opt)
+    render_svg_to_alpha(&svg_data, opt, resolvers)
 }
 
-fn render_svg_to_alpha(svg_data: &str, opt: &usvg::Options) -> Option<Vec<u8>> {
-    let tree = usvg::Tree::from_str(svg_data, opt).ok()?;
+fn render_svg_to_alpha(
+    svg_data: &str,
+    opt: &usvg::Options,
+    resolvers: &usvg::Resolvers<'_>,
+) -> Option<Vec<u8>> {
+    let tree = usvg::Tree::from_str(svg_data, opt, resolvers).ok()?;
 
     let viewport = tree.size();
     let vp_w = viewport.width();
