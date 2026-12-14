@@ -473,6 +473,7 @@ Create a new session. If no arguments are provided, the session defaults to eith
 ```lua
 local hermes = require("hermes")
 local McpServerType = hermes.McpServerType
+local SystemPromptMode = hermes.SystemPromptMode
 
 -- use default session configuration
 hermes.create_session()
@@ -481,6 +482,13 @@ hermes.create_session()
 hermes.create_session({
   cwd = ".", -- path to create the session in (optional)
   additional_directories = {}, -- more directories to include in addition to the root directory (relative paths are relative to cwd)
+  system_prompt = { -- client-provided system instructions (requires agent capability)
+    mode = SystemPromptMode.append, -- "append" (default) or "override"
+    content = {
+      "You are a code review specialist.",
+      "Focus on security, correctness, and performance.",
+    },
+  },
   mcp_servers = {
   { -- Http or Sse MCP server definition
     type = McpServerType.http, -- or "sse"
@@ -504,6 +512,8 @@ hermes.create_session({
   },
 })
 ```
+
+`system_prompt` can also be passed to `load_session()` and `resume_session()` (re-send it on load/resume; Hermes does not persist it). It is only sent when the connected agent advertises `sessionCapabilities.systemPrompt`.
 
 > **Triggers:** [SessionCreated](#sessioncreated) autocommand upon completion.
 

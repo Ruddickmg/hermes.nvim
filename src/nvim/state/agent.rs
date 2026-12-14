@@ -15,14 +15,20 @@ pub struct AgentInfo {
     pub history_base_path: PathBuf,
 }
 
-impl AgentInfo {
-    pub fn new() -> Self {
+impl Default for AgentInfo {
+    fn default() -> Self {
         Self {
             current: Assistant::default(),
             agents: HashMap::new(),
             history: ChannelWriter::new_file(HistorySink::new(PathBuf::new())),
             history_base_path: PathBuf::new(),
         }
+    }
+}
+
+impl AgentInfo {
+    pub fn new() -> Self {
+        Self::default()
     }
 
     pub fn set_history(&mut self, base_path: PathBuf) {
@@ -171,6 +177,14 @@ impl AgentInfo {
         self.notify_user(allowed, "additional directories")
     }
 
+    pub fn can_use_system_prompt(&self) -> bool {
+        let allowed = self
+            .get_capabilities()
+            .map(|capabilities| capabilities.session_capabilities.system_prompt.is_some())
+            .unwrap_or(false);
+        self.notify_user(allowed, "system prompts")
+    }
+
     pub fn needs_local_history(&self, store_history: bool) -> bool {
         store_history && !self.can_load_session() && self.can_resume_sessions()
     }
@@ -184,6 +198,8 @@ mod tests {
         AgentCapabilities, AuthMethodTerminal, McpCapabilities, PromptCapabilities,
         SessionAdditionalDirectoriesCapabilities, SessionCapabilities, SessionDeleteCapabilities,
         SessionForkCapabilities, SessionListCapabilities, SessionResumeCapabilities,
+        SessionSystemPromptCapabilities, SessionSystemPromptModeCapabilities,
+        SessionSystemPromptOverrideCapabilities,
     };
     use pretty_assertions::assert_eq;
 
@@ -723,5 +739,25 @@ mod tests {
         info.add_agent(agent.clone(), create_response_with_delete_enabled());
         info.set_agent(agent);
         assert_eq!(info.can_delete_session(), true);
+    }
+
+    #[test]
+    fn can_use_system_prompt_returns_false_by_default() {
+        let info = create_agent_info_with_agent(agent_opencode());
+        assert!(!info.can_use_system_prompt());
+    }
+
+    #[test]
+    fn can_use_system_prompt_returns_true_when_advertised() {
+        let mut info = AgentInfo::new();
+        let agent = agent_opencode();
+        let response = InitializeResponse::new(ProtocolVersion::V1).agent_capabilities(
+            AgentCapabilities::new().session_capabilities(
+                SessionCapabilities::new().system_prompt(SessionSystemPromptCapabilities::new()),
+            ),
+        );
+        info.add_agent(agent.clone(), response);
+        info.current = agent;
+        assert!(info.can_use_system_prompt());
     }
 }

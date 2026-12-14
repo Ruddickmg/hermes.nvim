@@ -99,6 +99,7 @@ fn test_custom_session_creation() -> Result<(), nvim_oxi::Error> {
         cwd: Some(".".into()),
         additional_directories: None,
         mcp_servers: None,
+        system_prompt: None,
     })?;
 
     let session = wait_for_session(Duration::from_secs(TIMEOUT_IN_SECONDS));

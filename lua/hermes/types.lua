@@ -110,11 +110,17 @@
 ---@field args? string[] Arguments for stdio server command
 ---@field env? EnvVar[] Environment variables as array of {name: string, value: string}
 
+---@class SystemPrompt
+---Client-provided system-level instructions for a session (requires agent capability)
+---@field mode? "append"|"override" How to combine content with the agent's own instructions (default: "append")
+---@field content string[] System prompt text entries
+
 ---@class SessionOptions
 ---Options for creating or loading a session
 ---@field cwd? string Working directory for the session
 ---@field additional_directories? string[] Additional workspace roots for the session (requires agent capability)
 ---@field mcp_servers? McpServer[] Array of MCP server configurations
+---@field system_prompt? SystemPrompt Client-provided system-level instructions (requires agent capability)
 
 ---@class ListSessionsOptions
 ---Options for listing sessions
@@ -650,6 +656,12 @@ local McpServerType = {
 	stdio = "stdio",
 }
 
+---@enum HermesSystemPromptMode
+local SystemPromptMode = {
+	append = "append",
+	override = "override",
+}
+
 ---@enum HermesPermissionKind
 local PermissionKind = {
 	allow_once = "allow_once",
@@ -801,6 +813,7 @@ local enums = {
 	Protocol = Protocol,
 	Distribution = Distribution,
 	McpServerType = McpServerType,
+	SystemPromptMode = SystemPromptMode,
 	PermissionKind = PermissionKind,
 	ElicitationAction = ElicitationAction,
 	ElicitationOutcome = ElicitationOutcome,

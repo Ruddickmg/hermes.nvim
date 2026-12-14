@@ -7,7 +7,7 @@ use nvim_oxi::{
 use std::path::PathBuf;
 use tracing::error;
 
-use crate::api::{Api, mcp_servers::parse_mcp_servers};
+use crate::api::{Api, mcp_servers::parse_mcp_servers, system_prompt::SystemPromptConfig};
 
 #[derive(Debug, Clone)]
 pub enum CreateSessionArgs {
@@ -16,6 +16,7 @@ pub enum CreateSessionArgs {
         cwd: Option<PathBuf>,
         additional_directories: Option<Vec<PathBuf>>,
         mcp_servers: Option<Vec<McpServer>>,
+        system_prompt: Option<SystemPromptConfig>,
     },
 }
 
@@ -57,10 +58,22 @@ impl FromObject for CreateSessionArgs {
         let mcp_servers: Option<Vec<McpServer>> =
             dict.get("mcp_servers").and_then(parse_mcp_servers);
 
+        let system_prompt: Option<SystemPromptConfig> = dict.get("system_prompt").and_then(|obj| {
+            SystemPromptConfig::from_object(obj.clone())
+                .inspect_err(|e| {
+                    error!(
+                        "Error occurred while parsing system_prompt: {:?}, ignoring system_prompt",
+                        e
+                    )
+                })
+                .ok()
+        });
+
         Ok(Self::Configuration {
             cwd,
             additional_directories,
             mcp_servers,
+            system_prompt,
         })
     }
 }
@@ -90,6 +103,7 @@ impl Pushable for CreateSessionArgs {
                 cwd,
                 additional_directories,
                 mcp_servers,
+                system_prompt,
             } => {
                 let mut dict = Dictionary::new();
                 if let Some(cwd) = cwd {
@@ -101,6 +115,9 @@ impl Pushable for CreateSessionArgs {
                         .map(|p| p.to_string_lossy().to_string())
                         .collect();
                     dict.insert("additional_directories", arr);
+                }
+                if let Some(system_prompt) = system_prompt {
+                    dict.insert("system_prompt", system_prompt);
                 }
                 if let Some(servers) = mcp_servers {
                     let array = servers
@@ -199,12 +216,20 @@ impl Api {
                 cwd,
                 additional_directories,
                 mcp_servers,
+                system_prompt,
             } => {
                 let mut req = agent_client_protocol::v1::schema::NewSessionRequest::new(
                     cwd.unwrap_or(project_root),
                 );
                 if agent_info.can_use_additional_directories() {
                     req = req.additional_directories(additional_directories.unwrap_or_default());
+                }
+                if let Some(system_prompt) = system_prompt {
+                    if agent_info.can_use_system_prompt() {
+                        req = req.system_prompt(
+                            agent_client_protocol::v1::schema::SystemPrompt::from(system_prompt),
+                        );
+                    }
                 }
                 req.mcp_servers(
                     mcp_servers
@@ -797,6 +822,7 @@ mod session_args_tests {
             cwd: Some(PathBuf::from("/project")),
             additional_directories: Some(vec![PathBuf::from("src")]),
             mcp_servers: None,
+            system_prompt: None,
         };
         // Verify the struct can be constructed with additional_directories
         match args {
