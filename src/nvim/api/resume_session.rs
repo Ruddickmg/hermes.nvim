@@ -266,4 +266,35 @@ mod tests {
         let config = ResumeSessionConfig::from_object(Object::from(dict)).unwrap();
         assert_eq!(config.additional_directories, Some(vec![]));
     }
+
+    #[test]
+    fn test_from_object_with_system_prompt() {
+        let mut prompt = Dictionary::new();
+        let content = vec!["Be helpful".to_string(), "Be brief".to_string()]
+            .into_iter()
+            .collect::<nvim_oxi::Array>();
+        prompt.insert("mode", "override");
+        prompt.insert("content", content);
+        let mut dict = Dictionary::new();
+        dict.insert("cwd", "/tmp/test");
+        dict.insert("system_prompt", prompt);
+        let config = ResumeSessionConfig::from_object(Object::from(dict)).unwrap();
+        let sp = config.system_prompt.unwrap();
+        assert_eq!(
+            sp.content,
+            vec!["Be helpful".to_string(), "Be brief".to_string()]
+        );
+    }
+
+    #[test]
+    fn test_from_object_with_invalid_system_prompt_is_ignored() {
+        let mut prompt = Dictionary::new();
+        prompt.insert("mode", "append");
+        // missing content
+        let mut dict = Dictionary::new();
+        dict.insert("cwd", "/tmp/test");
+        dict.insert("system_prompt", prompt);
+        let config = ResumeSessionConfig::from_object(Object::from(dict)).unwrap();
+        assert!(config.system_prompt.is_none());
+    }
 }

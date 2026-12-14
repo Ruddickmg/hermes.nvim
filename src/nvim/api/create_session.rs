@@ -385,6 +385,45 @@ mod session_args_tests {
         }
     }
 
+    #[test]
+    fn test_from_object_with_system_prompt() {
+        let mut prompt = Dictionary::new();
+        let content = vec!["Be helpful".to_string(), "Be brief".to_string()]
+            .into_iter()
+            .collect::<nvim_oxi::Array>();
+        prompt.insert("mode", "override");
+        prompt.insert("content", content);
+        let mut dict = Dictionary::new();
+        dict.insert("system_prompt", prompt);
+        let args = CreateSessionArgs::from_object(Object::from(dict)).unwrap();
+        match args {
+            CreateSessionArgs::Configuration { system_prompt, .. } => {
+                let sp = system_prompt.unwrap();
+                assert_eq!(
+                    sp.content,
+                    vec!["Be helpful".to_string(), "Be brief".to_string()]
+                );
+            }
+            _ => panic!("Expected Configuration variant"),
+        }
+    }
+
+    #[test]
+    fn test_from_object_with_invalid_system_prompt_is_ignored() {
+        let mut prompt = Dictionary::new();
+        prompt.insert("mode", "append");
+        // missing content
+        let mut dict = Dictionary::new();
+        dict.insert("system_prompt", prompt);
+        let args = CreateSessionArgs::from_object(Object::from(dict)).unwrap();
+        match args {
+            CreateSessionArgs::Configuration { system_prompt, .. } => {
+                assert!(system_prompt.is_none());
+            }
+            _ => panic!("Expected Configuration variant"),
+        }
+    }
+
     // Helper for Stdio Default
     fn create_stdio_default_args() -> CreateSessionArgs {
         let mut dict = Dictionary::new();

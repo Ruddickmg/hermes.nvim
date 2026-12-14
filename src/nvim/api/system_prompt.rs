@@ -208,6 +208,54 @@ mod tests {
     }
 
     #[test]
+    fn rejects_non_string_mode() {
+        let mut dict = Dictionary::new();
+        dict.insert("mode", 42_i64);
+        dict.insert("content", content_array(&["hello"]));
+        let result = SystemPromptConfig::from_object(Object::from(dict));
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn rejects_non_array_content() {
+        let mut dict = Dictionary::new();
+        dict.insert("mode", "append");
+        dict.insert("content", "hello");
+        let result = SystemPromptConfig::from_object(Object::from(dict));
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn converts_to_object_dictionary() {
+        let config = SystemPromptConfig {
+            mode: SystemPromptMode::Append,
+            content: vec!["a".to_string()],
+        };
+        let obj = Object::from(config);
+        let dict: Dictionary = crate::nvim::configuration::dict_from_object(obj).unwrap();
+        let mode: nvim_oxi::String = dict.get("mode").unwrap().clone().try_into().unwrap();
+        assert_eq!(mode.to_string(), "append".to_string());
+    }
+
+    #[test]
+    fn converts_override_to_object_dictionary() {
+        let config = SystemPromptConfig {
+            mode: SystemPromptMode::Override,
+            content: vec!["a".to_string(), "b".to_string()],
+        };
+        let obj = Object::from(config);
+        let dict: Dictionary = crate::nvim::configuration::dict_from_object(obj).unwrap();
+        let mode: nvim_oxi::String = dict.get("mode").unwrap().clone().try_into().unwrap();
+        assert_eq!(mode.to_string(), "override".to_string());
+    }
+
+    #[test]
+    fn from_object_rejects_non_dictionary() {
+        let result = SystemPromptConfig::from_object(Object::from(42_i64));
+        assert!(result.is_err());
+    }
+
+    #[test]
     fn converts_to_sdk_system_prompt() {
         let config = SystemPromptConfig {
             mode: SystemPromptMode::Override,
