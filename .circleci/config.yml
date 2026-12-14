@@ -11,7 +11,7 @@ orbs:
 executors:
   node:
     docker:
-      - image: node:26.13.0
+      - image: node:26.15.0
   mac-aarch64:
     macos:
       xcode: 27.1.0
@@ -496,7 +496,7 @@ jobs:
       - run:
           name: Install coverage tool
           command: |
-            cargo install cargo-llvm-cov@0.6.13
+            cargo install cargo-llvm-cov@0.9.4 --locked
             cargo install cargo-nextest --locked
       - run:
           name: Run unit tests
@@ -528,7 +528,7 @@ jobs:
       - run:
           name: Install coverage tools
           command: |
-            cargo install cargo-llvm-cov@0.6.13
+            cargo install cargo-llvm-cov@0.9.4 --locked
             cargo install cargo-nextest --locked
       - run:
           name: Run integration tests
@@ -565,7 +565,7 @@ jobs:
       - run:
           name: Install coverage tools
           command: |
-            cargo install cargo-llvm-cov@0.6.13
+            cargo install cargo-llvm-cov@0.9.4 --locked
             cargo install cargo-nextest --locked
       - run:
           name: Install Opencode
