@@ -10,28 +10,28 @@ edition = "2024"
 crate-type = ["cdylib"]
 
 [dependencies]
-agent-client-protocol = { version = "5.0.0", features = [
+agent-client-protocol = { version = "5.9.0", features = [
     "unstable_session_fork",
     "unstable_mcp_over_acp",
 ] }
-async-channel = "2"
-async-io = "2"
-async-lock = "3"
-async-net = "2"
-async-trait = "0.1"
-blocking = "1"
+async-channel = "2.5.0"
+async-io = "2.6.0"
+async-lock = "3.5.0"
+async-net = "2.0.0"
+async-trait = "0.1.92"
+blocking = "1.7.0"
 hermes = { path = "../.." }
 nvim-oxi = { version = "0.6.0", features = [ "neovim-0-11", "test"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 tracing = "0.1.44"
-pretty_assertions = "1.4"
-futures = "0.3"
+pretty_assertions = "1.4.1"
+futures = "0.3.34"
 tracing-test = { version = "0.2", features = ["no-env-filter"] }
 assert_fs = "1.1"
-tempfile = "3.14"
-uuid = "1"
-smol = "2"
+tempfile = "3.27.0"
+uuid = "1.29.3"
+smol = "2.0.2"
 
 [build-dependencies]
 nvim-oxi = { version = "0.6.0", features = ["test", "neovim-0-11"] }

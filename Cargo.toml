@@ -28,56 +28,54 @@ agent-client-protocol = { version = "5.9.0", features = [
     # "unstable_llm_providers",
     # "unstable_nes",
 ] }
-async-channel = "2"
-async-io = "2"
-async-lock = "3"
-async-net = "2"
-async-process = "2"
-async-tungstenite = { version = "0.35", default-features = false, features = ["smol-runtime", "futures-rustls-webpki-roots"] }
-async-trait = "0.1"
-blocking = "1"
-crossbeam-channel = "0.5.15"
-event-listener = "5"
-futures = "0.3"
-futures-lite = "2"
-mlua = { version = "0.10", features = ["module"] }
+async-channel = "2.5.0"
+async-io = "2.6.0"
+async-lock = "3.5.0"
+async-net = "2.0.0"
+async-process = "2.6.0"
+async-tungstenite = { version = "0.35.0", default-features = false, features = ["smol-runtime", "futures-rustls-webpki-roots"] }
+async-trait = "0.1.92"
+blocking = "1.7.0"
+crossbeam-channel = "0.5.17"
+event-listener = "5.4.2"
+futures = "0.3.34"
+futures-lite = "2.7.0"
+mlua = { version = "0.10.5", features = ["module"] }
 nvim-oxi = { version = "0.6.0", features = ["neovim-0-11", "libuv", "mlua"] }
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-smol = "2"
-strip-ansi-escapes = "0.2"
-tar = "0.4"
-tracing = "0.1"
-ureq = { version = "3", default-features = false, features = ["rustls"] }
-flate2 = "1"
-zip = { version = "9", default-features = false, features = ["deflate"] }
-tracing-subscriber = { version = "0.3.0", features = ["json", "env-filter"] }
-uuid = { version = "1.22.0", features = ["v4"] }
-resvg = "0.51"
-tiny-skia = "0.12"
-usvg = "0.51"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+smol = "2.0.2"
+strip-ansi-escapes = "0.2.1"
+tar = "0.4.46"
+tracing = "0.1.44"
+ureq = { version = "3.6.0", default-features = false, features = ["rustls"] }
+flate2 = "1.1.11"
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+tracing-subscriber = { version = "0.3.23", features = ["json", "env-filter"] }
+uuid = { version = "1.29.3", features = ["v4"] }
+resvg = "0.51.0"
+tiny-skia = "0.12.0"
+usvg = "0.51.0"
 
 [target.'cfg(unix)'.dependencies]
-libc = "0.2"
+libc = "0.2.191"
 
 [build-dependencies]
 nvim-oxi = { version = "0.6.0", features = ["test", "neovim-0-11"] }
-ureq = { version = "3", default-features = false, features = ["rustls"] }
-serde_json = "1.0"
-resvg = "0.51"
-tiny-skia = "0.12"
-usvg = "0.51"
-
-
-zip = { version = "9", default-features = false, features = ["deflate"] }
+ureq = { version = "3.6.0", default-features = false, features = ["rustls"] }
+serde_json = "1.0.157"
+resvg = "0.51.0"
+tiny-skia = "0.12.0"
+usvg = "0.51.0"
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 # panic = "abort" removed - errors are logged and Ok returned instead
 
 [dev-dependencies]
-cargo-sort = "2.1.4"
-pre-commit-hooks = "0.3.0"
-pretty_assertions = "1.4"
-proptest = "1.10.0"
-tempfile = "3.14"
+cargo-sort = "2.1.5"
+pre-commit-hooks = "0.3.1"
+pretty_assertions = "1.4.1"
+proptest = "1.12.0"
+tempfile = "3.27.0"
 
 [profile.dev]
 opt-level = 0
