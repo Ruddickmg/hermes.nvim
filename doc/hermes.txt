@@ -330,7 +330,7 @@ Options: ~
     • additional_directories: More directories to include in addition to the
                               root directory (relative paths are relative
                               to cwd)
-    • mcpServers: Array of MCP server configurations
+    • mcp_servers: Array of MCP server configurations
     • system_prompt: Client-provided system instructions (table with
                      `mode` = "append"|"override", default "append", and
                      `content` = string[]). Requires agent capability
