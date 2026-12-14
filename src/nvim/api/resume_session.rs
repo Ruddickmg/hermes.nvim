@@ -8,7 +8,7 @@ use tracing::error;
 
 use crate::{
     acp::{Result, error::Error},
-    api::{Api, mcp_servers::parse_mcp_servers},
+    api::{Api, mcp_servers::parse_mcp_servers, system_prompt::SystemPromptConfig},
 };
 
 #[derive(Debug, Clone, Default)]
@@ -16,6 +16,7 @@ pub struct ResumeSessionConfig {
     pub cwd: Option<PathBuf>,
     pub additional_directories: Option<Vec<PathBuf>>,
     pub mcp_servers: Vec<agent_client_protocol::v1::schema::McpServer>,
+    pub system_prompt: Option<SystemPromptConfig>,
 }
 
 impl FromObject for ResumeSessionConfig {
@@ -53,10 +54,22 @@ impl FromObject for ResumeSessionConfig {
             .and_then(parse_mcp_servers)
             .unwrap_or_default();
 
+        let system_prompt: Option<SystemPromptConfig> = dict.get("system_prompt").and_then(|obj| {
+            SystemPromptConfig::from_object(obj.clone())
+                .inspect_err(|e| {
+                    error!(
+                        "An error occurred parsing system_prompt, ignoring system_prompt: {:?}",
+                        e
+                    )
+                })
+                .ok()
+        });
+
         Ok(Self {
             cwd,
             additional_directories,
             mcp_servers,
+            system_prompt,
         })
     }
 }
@@ -93,6 +106,9 @@ impl Pushable for ResumeSessionConfig {
                 .collect();
             dict.insert("additional_directories", arr);
         }
+        if let Some(system_prompt) = self.system_prompt {
+            dict.insert("system_prompt", system_prompt);
+        }
         unsafe { Object::from(dict).push(lua_state) }
     }
 }
@@ -123,6 +139,13 @@ impl Api {
             request =
                 request.additional_directories(config.additional_directories.unwrap_or_default());
         }
+        if let Some(system_prompt) = config.system_prompt {
+            if agent_info.can_use_system_prompt() {
+                request = request.system_prompt(
+                    agent_client_protocol::v1::schema::SystemPrompt::from(system_prompt),
+                );
+            }
+        }
         request = request.mcp_servers(config.mcp_servers);
 
         let connection_manager = self.connection_manager.lock().await;
@@ -150,6 +173,7 @@ mod tests {
                 cwd: Some(root),
                 additional_directories: None,
                 mcp_servers: Vec::new(),
+                system_prompt: None,
             }
         }
     }
@@ -160,6 +184,7 @@ mod tests {
                 cwd: Some(PathBuf::from(path)),
                 additional_directories: None,
                 mcp_servers: Vec::new(),
+                system_prompt: None,
             }
         } else {
             ResumeSessionConfig::default_with_root()
@@ -191,6 +216,7 @@ mod tests {
             cwd: Some(PathBuf::from("/project")),
             additional_directories: None,
             mcp_servers: vec![],
+            system_prompt: None,
         };
         assert_eq!(config.cwd, Some(PathBuf::from("/project")));
         assert!(config.mcp_servers.is_empty());
@@ -202,6 +228,7 @@ mod tests {
             cwd: None,
             additional_directories: None,
             mcp_servers: vec![],
+            system_prompt: None,
         };
         assert!(config.cwd.is_none());
         assert!(config.mcp_servers.is_empty());
@@ -238,5 +265,36 @@ mod tests {
         dict.insert("additional_directories", dirs);
         let config = ResumeSessionConfig::from_object(Object::from(dict)).unwrap();
         assert_eq!(config.additional_directories, Some(vec![]));
+    }
+
+    #[test]
+    fn test_from_object_with_system_prompt() {
+        let mut prompt = Dictionary::new();
+        let content = vec!["Be helpful".to_string(), "Be brief".to_string()]
+            .into_iter()
+            .collect::<nvim_oxi::Array>();
+        prompt.insert("mode", "override");
+        prompt.insert("content", content);
+        let mut dict = Dictionary::new();
+        dict.insert("cwd", "/tmp/test");
+        dict.insert("system_prompt", prompt);
+        let config = ResumeSessionConfig::from_object(Object::from(dict)).unwrap();
+        let sp = config.system_prompt.unwrap();
+        assert_eq!(
+            sp.content,
+            vec!["Be helpful".to_string(), "Be brief".to_string()]
+        );
+    }
+
+    #[test]
+    fn test_from_object_with_invalid_system_prompt_is_ignored() {
+        let mut prompt = Dictionary::new();
+        prompt.insert("mode", "append");
+        // missing content
+        let mut dict = Dictionary::new();
+        dict.insert("cwd", "/tmp/test");
+        dict.insert("system_prompt", prompt);
+        let config = ResumeSessionConfig::from_object(Object::from(dict)).unwrap();
+        assert!(config.system_prompt.is_none());
     }
 }

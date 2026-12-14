@@ -23,6 +23,7 @@ pub mod set_mode;
 pub mod set_model;
 pub mod set_thought_level;
 pub mod setup;
+pub mod system_prompt;
 pub mod thought_levels;
 
 use std::sync::Arc;
@@ -51,6 +52,7 @@ pub use set_mode::*;
 pub use set_model::*;
 pub use set_thought_level::*;
 pub use setup::*;
+pub use system_prompt::*;
 use tracing::{debug, error};
 
 use crate::utilities::{Logger, NvimRuntime};
