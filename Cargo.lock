@@ -1897,9 +1897,9 @@ dependencies = [
 
 [[package]]
 name = "pre-commit-hooks"
-version = "0.3.0"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47964b589b59caba906ad150d92d0dec08794b1694e987cfe0df6e0de6a07966"
+checksum = "9ad9ec90d57d5765eaaacff7f2cf28fe00f5f0be524dd1665712f6c9e2167272"
 dependencies = [
  "toml",
 ]
