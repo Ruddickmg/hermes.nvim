@@ -1,4 +1,4 @@
-use agent_client_protocol::schema::v1::McpServer;
+use agent_client_protocol::v1::schema::McpServer;
 use nvim_oxi::{
     Dictionary, Object,
     conversion::{Error, FromObject},
@@ -7,7 +7,7 @@ use nvim_oxi::{
 use std::path::PathBuf;
 use tracing::error;
 
-use crate::api::{Api, mcp_servers::parse_mcp_servers};
+use crate::api::{Api, mcp_servers::parse_mcp_servers, system_prompt::SystemPromptConfig};
 
 #[derive(Debug, Clone)]
 pub enum CreateSessionArgs {
@@ -16,6 +16,7 @@ pub enum CreateSessionArgs {
         cwd: Option<PathBuf>,
         additional_directories: Option<Vec<PathBuf>>,
         mcp_servers: Option<Vec<McpServer>>,
+        system_prompt: Option<SystemPromptConfig>,
     },
 }
 
@@ -57,10 +58,22 @@ impl FromObject for CreateSessionArgs {
         let mcp_servers: Option<Vec<McpServer>> =
             dict.get("mcp_servers").and_then(parse_mcp_servers);
 
+        let system_prompt: Option<SystemPromptConfig> = dict.get("system_prompt").and_then(|obj| {
+            SystemPromptConfig::from_object(obj.clone())
+                .inspect_err(|e| {
+                    error!(
+                        "Error occurred while parsing system_prompt: {:?}, ignoring system_prompt",
+                        e
+                    )
+                })
+                .ok()
+        });
+
         Ok(Self::Configuration {
             cwd,
             additional_directories,
             mcp_servers,
+            system_prompt,
         })
     }
 }
@@ -90,6 +103,7 @@ impl Pushable for CreateSessionArgs {
                 cwd,
                 additional_directories,
                 mcp_servers,
+                system_prompt,
             } => {
                 let mut dict = Dictionary::new();
                 if let Some(cwd) = cwd {
@@ -101,6 +115,9 @@ impl Pushable for CreateSessionArgs {
                         .map(|p| p.to_string_lossy().to_string())
                         .collect();
                     dict.insert("additional_directories", arr);
+                }
+                if let Some(system_prompt) = system_prompt {
+                    dict.insert("system_prompt", system_prompt);
                 }
                 if let Some(servers) = mcp_servers {
                     let array = servers
@@ -193,18 +210,26 @@ impl Api {
 
         let request = match session {
             CreateSessionArgs::Default => {
-                agent_client_protocol::schema::v1::NewSessionRequest::new(project_root)
+                agent_client_protocol::v1::schema::NewSessionRequest::new(project_root)
             }
             CreateSessionArgs::Configuration {
                 cwd,
                 additional_directories,
                 mcp_servers,
+                system_prompt,
             } => {
-                let mut req = agent_client_protocol::schema::v1::NewSessionRequest::new(
+                let mut req = agent_client_protocol::v1::schema::NewSessionRequest::new(
                     cwd.unwrap_or(project_root),
                 );
                 if agent_info.can_use_additional_directories() {
                     req = req.additional_directories(additional_directories.unwrap_or_default());
+                }
+                if let Some(system_prompt) = system_prompt {
+                    if agent_info.can_use_system_prompt() {
+                        req = req.system_prompt(
+                            agent_client_protocol::v1::schema::SystemPrompt::from(system_prompt),
+                        );
+                    }
                 }
                 req.mcp_servers(
                     mcp_servers
@@ -236,7 +261,7 @@ impl Api {
 #[cfg(test)]
 mod session_args_tests {
     use crate::api::mcp_servers::McpServerType;
-    use agent_client_protocol::schema::v1::McpServer;
+    use agent_client_protocol::v1::schema::McpServer;
     use nvim_oxi::{Dictionary, Object, conversion::FromObject};
     use pretty_assertions::assert_eq;
     use proptest::prelude::*;
@@ -355,6 +380,45 @@ mod session_args_tests {
         match args {
             CreateSessionArgs::Configuration { cwd, .. } => {
                 assert_eq!(cwd, Some(PathBuf::from("/tmp/test")));
+            }
+            _ => panic!("Expected Configuration variant"),
+        }
+    }
+
+    #[test]
+    fn test_from_object_with_system_prompt() {
+        let mut prompt = Dictionary::new();
+        let content = vec!["Be helpful".to_string(), "Be brief".to_string()]
+            .into_iter()
+            .collect::<nvim_oxi::Array>();
+        prompt.insert("mode", "override");
+        prompt.insert("content", content);
+        let mut dict = Dictionary::new();
+        dict.insert("system_prompt", prompt);
+        let args = CreateSessionArgs::from_object(Object::from(dict)).unwrap();
+        match args {
+            CreateSessionArgs::Configuration { system_prompt, .. } => {
+                let sp = system_prompt.unwrap();
+                assert_eq!(
+                    sp.content,
+                    vec!["Be helpful".to_string(), "Be brief".to_string()]
+                );
+            }
+            _ => panic!("Expected Configuration variant"),
+        }
+    }
+
+    #[test]
+    fn test_from_object_with_invalid_system_prompt_is_ignored() {
+        let mut prompt = Dictionary::new();
+        prompt.insert("mode", "append");
+        // missing content
+        let mut dict = Dictionary::new();
+        dict.insert("system_prompt", prompt);
+        let args = CreateSessionArgs::from_object(Object::from(dict)).unwrap();
+        match args {
+            CreateSessionArgs::Configuration { system_prompt, .. } => {
+                assert!(system_prompt.is_none());
             }
             _ => panic!("Expected Configuration variant"),
         }
@@ -797,6 +861,7 @@ mod session_args_tests {
             cwd: Some(PathBuf::from("/project")),
             additional_directories: Some(vec![PathBuf::from("src")]),
             mcp_servers: None,
+            system_prompt: None,
         };
         // Verify the struct can be constructed with additional_directories
         match args {

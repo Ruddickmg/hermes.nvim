@@ -18,6 +18,7 @@ local M = {}
 M.Protocol = types_module.Protocol
 M.Distribution = types_module.Distribution
 M.McpServerType = types_module.McpServerType
+M.SystemPromptMode = types_module.SystemPromptMode
 M.PermissionKind = types_module.PermissionKind
 M.ElicitationAction = types_module.ElicitationAction
 M.ElicitationOutcome = types_module.ElicitationOutcome

@@ -1,31 +1,31 @@
 version: 2.1
 
 orbs:
-  windows: circleci/windows@5.1.1
+  windows: circleci/windows@5.2.0
   rust: circleci/rust@2.0.0
 
-  node: circleci/node@7.2.1
+  node: circleci/node@7.3.0
 
 #-----------------------------------------------------------------------------------------------------------------------------
 
 executors:
   node:
     docker:
-      - image: node:24.22.1
+      - image: node:26.15.0
   mac-aarch64:
     macos:
       xcode: 27.1.0
     resource_class: m4pro.medium
   rust-linux-x86_64:
     docker:
-      - image: cimg/rust:1.99.1
+      - image: cimg/rust:1.100.1
     resource_class: large
     environment:
       PIPELINE_NUM: << pipeline.number >>
       TZ: "America/Los_Angeles"
   rust-linux-aarch64:
     docker:
-      - image: cimg/rust:1.99.1
+      - image: cimg/rust:1.100.1
     resource_class: arm.medium
     environment:
       PIPELINE_NUM: << pipeline.number >>
@@ -496,7 +496,7 @@ jobs:
       - run:
           name: Install coverage tool
           command: |
-            cargo install cargo-llvm-cov@0.6.13
+            cargo install cargo-llvm-cov@0.9.4 --locked
             cargo install cargo-nextest --locked
       - run:
           name: Run unit tests
@@ -528,7 +528,7 @@ jobs:
       - run:
           name: Install coverage tools
           command: |
-            cargo install cargo-llvm-cov@0.6.13
+            cargo install cargo-llvm-cov@0.9.4 --locked
             cargo install cargo-nextest --locked
       - run:
           name: Run integration tests
@@ -565,7 +565,7 @@ jobs:
       - run:
           name: Install coverage tools
           command: |
-            cargo install cargo-llvm-cov@0.6.13
+            cargo install cargo-llvm-cov@0.9.4 --locked
             cargo install cargo-nextest --locked
       - run:
           name: Install Opencode
