@@ -2677,17 +2677,6 @@ dependencies = [
 
 [[package]]
 name = "tar"
-version = "0.4.46"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "901704edd0dfe137f1987838ee4f259e4e063c31371bdb423f7ae38ec6f77f02"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.10",
-]
-
-[[package]]
-name = "tar"
 version = "0.4.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "371538b942cd836601a670383ddda29bd103594ebfeec5b0aa66e3de8365287c"
