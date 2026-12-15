@@ -216,6 +216,25 @@ commands:
             - ~/.cargo/.crates.toml
             - ~/.cargo/.crates2.json
 
+  restore-cargo-cache-windows:
+    steps:
+      - restore_cache:
+          keys:
+            - v1-cargo-windows-x86_64-{{ checksum "Cargo.lock" }}
+            - v1-cargo-windows-x86_64-
+
+  save-cargo-cache-windows:
+    steps:
+      - save_cache:
+          key: v1-cargo-windows-x86_64-{{ checksum "Cargo.lock" }}
+          paths:
+            - C:\Users\circleci\.cargo\registry\index
+            - C:\Users\circleci\.cargo\registry\cache
+            - C:\Users\circleci\.cargo\git\db
+            - C:\Users\circleci\.cargo\bin
+            - C:\Users\circleci\.cargo\.crates.toml
+            - C:\Users\circleci\.cargo\.crates2.json
+
 jobs:
   update-cargo-version:
     executor: node
@@ -428,18 +447,24 @@ jobs:
             - libhermes-macos-x86_64.dylib
   
   build-windows-x86_64:
-    executor: windows/default
+    executor:
+      name: windows/default
+      size: large
     steps:
       - checkout
       - attach_workspace:
           at: .
       - check-release-needed-windows
+      - restore-cargo-cache-windows
       - run:
           name: Install Rust (MSVC)
           command: |
-            choco install rustup.install -y
-            refreshenv
             $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+            if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
+              choco install rustup.install -y
+              refreshenv
+              $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+            }
             rustup --version
             rustup toolchain install stable-x86_64-pc-windows-msvc
             rustup default stable-x86_64-pc-windows-msvc
@@ -447,9 +472,11 @@ jobs:
             rustc -vV
       - run:
           name: Build for Windows x86_64
+          no_output_timeout: 30m
           command: |
             $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
             cargo build --release --features with-icons --target x86_64-pc-windows-msvc
+      - save-cargo-cache-windows
       - run:
           name: Rename DLL
           command: |
