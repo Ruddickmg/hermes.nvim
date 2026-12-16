@@ -832,7 +832,11 @@ notifications sourced from the agent.
 *Notice*                        Informational notice for the user
 *PermissionRequest*             Agent requests permission to execute a tool
                                  (respond())
-*Plan*                          Agent generates a plan
+*Plan*                          Agent generates a plan (`plan` session update)
+*PlanUpdate*                    Agent creates/replaces a plan (ACP plan
+                                 operations; `items` or `markdown`, keyed by
+                                 `planId`)
+*PlanRemoved*                   Agent removes/dismisses a plan (`planId`)
 *Progress*                      Download progress update (binary, registry,
                                  agent)
 *Prompted*                      Agent response received (prompt())

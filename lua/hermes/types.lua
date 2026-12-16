@@ -356,6 +356,27 @@
 ---@class HermesPlan: HermesSessionNotification
 ---@field update { sessionUpdate: "plan", entries: HermesPlanEntry[] }
 
+---@class HermesPlanItems
+---@field type "items"
+---@field planId string
+---@field entries HermesPlanEntry[]
+---@field _meta? table
+
+---@class HermesPlanMarkdown
+---@field type "markdown"
+---@field planId string
+---@field content string
+---@field path? string
+---@field _meta? table
+
+---@alias HermesPlanUpdateContent HermesPlanItems|HermesPlanMarkdown
+
+---@class HermesPlanUpdate: HermesSessionNotification
+---@field update { sessionUpdate: "plan_update", plan: HermesPlanUpdateContent, _meta?: table }
+
+---@class HermesPlanRemoved: HermesSessionNotification
+---@field update { sessionUpdate: "plan_removed", planId: string, _meta?: table }
+
 ---@class HermesSessionUpdate: HermesSessionNotification
 ---@field update { sessionUpdate: "session_info_update", title?: string, updatedAt?: string }
 
@@ -777,6 +798,8 @@ local Autocommand = {
 	Notice = "Notice",
 	PermissionRequest = "PermissionRequest",
 	Plan = "Plan",
+	PlanUpdate = "PlanUpdate",
+	PlanRemoved = "PlanRemoved",
 	Progress = "Progress",
 	Prompted = "Prompted",
 	ReadTextFile = "ReadTextFile",

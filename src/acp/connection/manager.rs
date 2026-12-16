@@ -12,7 +12,8 @@ use agent_client_protocol::v1::schema::{
     AuthCapabilities, BooleanConfigOptionCapabilities, ClientCapabilities,
     ClientSessionCapabilities, CompactionCapabilities, ElicitationCapabilities,
     ElicitationFormCapabilities, ElicitationUrlCapabilities, FileSystemCapabilities,
-    Implementation, InitializeRequest, NoticeCapabilities, SessionConfigOptionsCapabilities,
+    Implementation, InitializeRequest, NoticeCapabilities, PlanCapabilities,
+    SessionConfigOptionsCapabilities,
 };
 use async_lock::Mutex;
 use serde::{Deserialize, Serialize};
@@ -504,7 +505,8 @@ impl ConnectionManager {
                 autocmd_listeners_attached(Commands::CompactionUpdate)
                     || autocmd_listeners_attached(Commands::CompactionSummaryChunk),
                 autocmd_listeners_attached(Commands::Notice),
-            ));
+            ))
+            .plan(PlanCapabilities::new());
 
         let init_config = InitializeRequest::new(ProtocolVersion::LATEST)
             .client_info(Implementation::new("hermes", env!("CARGO_PKG_VERSION")).title("Hermes"))

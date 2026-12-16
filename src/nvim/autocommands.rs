@@ -20,6 +20,8 @@ pub enum Commands {
     ToolCall,
     ToolCallUpdate,
     Plan,
+    PlanUpdate,
+    PlanRemoved,
     AvailableCommands,
     ModeCurrent,
     ConfigurationOption,
@@ -99,6 +101,8 @@ impl TryFrom<&str> for Commands {
             "ToolCall" => Ok(Commands::ToolCall),
             "ToolCallUpdate" => Ok(Commands::ToolCallUpdate),
             "Plan" => Ok(Commands::Plan),
+            "PlanUpdate" => Ok(Commands::PlanUpdate),
+            "PlanRemoved" => Ok(Commands::PlanRemoved),
             "AvailableCommands" => Ok(Commands::AvailableCommands),
             "ModeCurrent" => Ok(Commands::ModeCurrent),
             "ConfigurationOption" => Ok(Commands::ConfigurationOption),
@@ -388,6 +392,32 @@ mod tests {
             format!("{}", Commands::RequestCancelled),
             "RequestCancelled"
         );
+    }
+
+    #[test]
+    fn test_commands_plan_update() {
+        assert_eq!(
+            Commands::try_from("PlanUpdate").unwrap(),
+            Commands::PlanUpdate
+        );
+    }
+
+    #[test]
+    fn test_commands_plan_update_display() {
+        assert_eq!(format!("{}", Commands::PlanUpdate), "PlanUpdate");
+    }
+
+    #[test]
+    fn test_commands_plan_removed() {
+        assert_eq!(
+            Commands::try_from("PlanRemoved").unwrap(),
+            Commands::PlanRemoved
+        );
+    }
+
+    #[test]
+    fn test_commands_plan_removed_display() {
+        assert_eq!(format!("{}", Commands::PlanRemoved), "PlanRemoved");
     }
 
     // Tests for Session lifecycle commands

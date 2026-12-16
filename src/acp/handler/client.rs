@@ -144,6 +144,8 @@ impl Handler {
             SessionUpdate::ToolCall(_) => Ok(Commands::ToolCall),
             SessionUpdate::ToolCallUpdate(_) => Ok(Commands::ToolCallUpdate),
             SessionUpdate::Plan(_) => Ok(Commands::Plan),
+            SessionUpdate::PlanUpdate(_) => Ok(Commands::PlanUpdate),
+            SessionUpdate::PlanRemoved(_) => Ok(Commands::PlanRemoved),
             SessionUpdate::AvailableCommandsUpdate(_) => Ok(Commands::AvailableCommands),
             SessionUpdate::CurrentModeUpdate(_) => Ok(Commands::ModeCurrent),
             SessionUpdate::ConfigOptionUpdate(_) => Ok(Commands::ConfigurationOption),
