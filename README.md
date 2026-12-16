@@ -2106,6 +2106,19 @@ Below is a list of all autocommands and their associated data (passed to the cal
 }</code></pre></td>
     </tr>
     <tr>
+      <td><code>PlanRemoved</code></td>
+      <td>Agent removes/dismisses a plan</td>
+      <td>🤖 Agent</td>
+      <td><pre><code class="language-json">{
+  "sessionId": "string",
+  "promptId": "uuid string",
+  "update": {
+    "sessionUpdate": "plan_removed",
+    "planId": "string"
+  }
+}</code></pre></td>
+    </tr>
+    <tr>
       <td><code>PlanUpdate</code></td>
       <td>Agent creates or replaces a plan (ACP plan operations; supports multiple plans via <code>planId</code>)</td>
       <td>🤖 Agent</td>
@@ -2121,19 +2134,6 @@ Below is a list of all autocommands and their associated data (passed to the cal
       "content": "string (markdown plans)",
       "path": "/absolute/path/to/plan.md (optional, markdown plans)"
     }
-  }
-}</code></pre></td>
-    </tr>
-    <tr>
-      <td><code>PlanRemoved</code></td>
-      <td>Agent removes/dismisses a plan</td>
-      <td>🤖 Agent</td>
-      <td><pre><code class="language-json">{
-  "sessionId": "string",
-  "promptId": "uuid string",
-  "update": {
-    "sessionUpdate": "plan_removed",
-    "planId": "string"
   }
 }</code></pre></td>
     </tr>
