@@ -2872,6 +2872,11 @@ cargo build --release
 ## 📋 TODO:
 
 -- functionality
+- [ ] [Subagent Sessions](https://agentclientprotocol.com/rfds/subagents)
+- [ ] [speed-config-category](https://agentclientprotocol.com/rfds/speed-config-category)
+- [ ] [Agent Authentication State Query](https://agentclientprotocol.com/rfds/get-auth-state)
+- [ ] [session-set-title](https://agentclientprotocol.com/rfds/session-set-title)
+- [ ] [session-options](https://agentclientprotocol.com/rfds/session-options)
 - [ ] Support "unstable"/proposed ACP methods
   - [ ] [Fork sessions](https://agentclientprotocol.com/rfds/session-fork)
   - [ ] [Agent Extensions via ACP Proxies](https://agentclientprotocol.com/rfds/proxy-chains)
@@ -2879,8 +2884,6 @@ cargo build --release
   - [ ] [Represent deleted files in diff](https://agentclientprotocol.com/rfds/diff-delete)
   - [ ] [Configurable LLM Providers](https://agentclientprotocol.com/rfds/custom-llm-endpoint)
   - [ ] [End-Turn Token Usage](https://agentclientprotocol.com/rfds/end-turn-token-usage)
-  - [ ] [Agent Authentication State Query](https://agentclientprotocol.com/rfds/get-auth-state)
-  - [ ] [Subagent Sessions](https://agentclientprotocol.com/rfds/subagents)
 
 -- nice to haves
 - [ ] research RLM ([example](https://github.com/JaredStewart/coderlm))

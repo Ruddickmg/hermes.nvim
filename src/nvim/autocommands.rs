@@ -724,6 +724,9 @@ mod tests {
         assert_eq!(format!("{}", Commands::ThoughtLevels), "ThoughtLevels");
         assert_eq!(format!("{}", Commands::SessionClosed), "SessionClosed");
         assert_eq!(format!("{}", Commands::SessionDeleted), "SessionDeleted");
+        assert_eq!(format!("{}", Commands::Plan), "Plan");
+        assert_eq!(format!("{}", Commands::PlanUpdate), "PlanUpdate");
+        assert_eq!(format!("{}", Commands::PlanRemoved), "PlanRemoved");
     }
 
     #[test]

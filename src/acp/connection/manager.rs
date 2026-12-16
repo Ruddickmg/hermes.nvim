@@ -1211,4 +1211,11 @@ mod tests {
         let capabilities = build_session_capabilities(false, false);
         assert_eq!(capabilities.notices, None);
     }
+
+    #[test]
+    fn client_capabilities_advertise_plan_operations() {
+        let capabilities = ClientCapabilities::new().plan(PlanCapabilities::new());
+        let value = serde_json::to_value(capabilities).unwrap();
+        assert_eq!(value["plan"], serde_json::json!({}));
+    }
 }

@@ -113,48 +113,62 @@ impl Handler {
             .await?)
     }
 
+    fn command_for_update(update: &SessionUpdate) -> Option<Commands> {
+        match update {
+            SessionUpdate::ToolCall(_) => Some(Commands::ToolCall),
+            SessionUpdate::ToolCallUpdate(_) => Some(Commands::ToolCallUpdate),
+            SessionUpdate::Plan(_) => Some(Commands::Plan),
+            SessionUpdate::PlanUpdate(_) => Some(Commands::PlanUpdate),
+            SessionUpdate::PlanRemoved(_) => Some(Commands::PlanRemoved),
+            SessionUpdate::AvailableCommandsUpdate(_) => Some(Commands::AvailableCommands),
+            SessionUpdate::CurrentModeUpdate(_) => Some(Commands::ModeCurrent),
+            SessionUpdate::ConfigOptionUpdate(_) => Some(Commands::ConfigurationOption),
+            SessionUpdate::UsageUpdate(_) => Some(Commands::UsageUpdate),
+            SessionUpdate::Notice(_) => Some(Commands::Notice),
+            SessionUpdate::CompactionUpdate(_) => Some(Commands::CompactionUpdate),
+            SessionUpdate::CompactionSummaryChunk(_) => Some(Commands::CompactionSummaryChunk),
+            SessionUpdate::SessionInfoUpdate(_) => Some(Commands::SessionUpdate),
+            SessionUpdate::UserMessageChunk(_)
+            | SessionUpdate::AgentMessageChunk(_)
+            | SessionUpdate::AgentThoughtChunk(_) => None,
+            _ => None,
+        }
+    }
+
     async fn process_notification(
         &self,
         session_notification: &SessionNotification,
     ) -> Result<(Commands, HermesNotification)> {
         let session_id = session_notification.session_id.to_string();
-        let command = match session_notification.update.clone() {
-            SessionUpdate::UserMessageChunk(chunk) => {
-                self.set_prompt_id(session_id.clone(), uuid::Uuid::new_v4().to_string())
-                    .await;
-                parse::communication(chunk.content)
+        let command = if let Some(command) = Self::command_for_update(&session_notification.update)
+        {
+            Ok(command)
+        } else {
+            match session_notification.update.clone() {
+                SessionUpdate::UserMessageChunk(chunk) => {
+                    self.set_prompt_id(session_id.clone(), uuid::Uuid::new_v4().to_string())
+                        .await;
+                    parse::communication(chunk.content)
+                        .map_err(Error::into_internal_error)
+                        .and_then(|s| {
+                            Commands::try_from(format!("User{}Message", s))
+                                .map_err(Error::into_internal_error)
+                        })
+                }
+                SessionUpdate::AgentMessageChunk(chunk) => parse::communication(chunk.content)
                     .map_err(Error::into_internal_error)
                     .and_then(|s| {
-                        Commands::try_from(format!("User{}Message", s))
+                        Commands::try_from(format!("Agent{}Message", s))
                             .map_err(Error::into_internal_error)
-                    })
+                    }),
+                SessionUpdate::AgentThoughtChunk(chunk) => parse::communication(chunk.content)
+                    .map_err(Error::into_internal_error)
+                    .and_then(|s| {
+                        Commands::try_from(format!("Agent{}Thought", s))
+                            .map_err(Error::into_internal_error)
+                    }),
+                _ => Err(Error::method_not_found()),
             }
-            SessionUpdate::AgentMessageChunk(chunk) => parse::communication(chunk.content)
-                .map_err(Error::into_internal_error)
-                .and_then(|s| {
-                    Commands::try_from(format!("Agent{}Message", s))
-                        .map_err(Error::into_internal_error)
-                }),
-            SessionUpdate::AgentThoughtChunk(chunk) => parse::communication(chunk.content)
-                .map_err(Error::into_internal_error)
-                .and_then(|s| {
-                    Commands::try_from(format!("Agent{}Thought", s))
-                        .map_err(Error::into_internal_error)
-                }),
-            SessionUpdate::ToolCall(_) => Ok(Commands::ToolCall),
-            SessionUpdate::ToolCallUpdate(_) => Ok(Commands::ToolCallUpdate),
-            SessionUpdate::Plan(_) => Ok(Commands::Plan),
-            SessionUpdate::PlanUpdate(_) => Ok(Commands::PlanUpdate),
-            SessionUpdate::PlanRemoved(_) => Ok(Commands::PlanRemoved),
-            SessionUpdate::AvailableCommandsUpdate(_) => Ok(Commands::AvailableCommands),
-            SessionUpdate::CurrentModeUpdate(_) => Ok(Commands::ModeCurrent),
-            SessionUpdate::ConfigOptionUpdate(_) => Ok(Commands::ConfigurationOption),
-            SessionUpdate::UsageUpdate(_) => Ok(Commands::UsageUpdate),
-            SessionUpdate::Notice(_) => Ok(Commands::Notice),
-            SessionUpdate::CompactionUpdate(_) => Ok(Commands::CompactionUpdate),
-            SessionUpdate::CompactionSummaryChunk(_) => Ok(Commands::CompactionSummaryChunk),
-            SessionUpdate::SessionInfoUpdate(_) => Ok(Commands::SessionUpdate),
-            _ => return Err(Error::method_not_found()),
         }?;
 
         let hermes_notification = HermesNotification {
@@ -387,5 +401,201 @@ fn session_id_from_scope(scope: &ElicitationScope) -> String {
     match scope {
         ElicitationScope::Session(s) => s.session_id.to_string(),
         _ => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agent_client_protocol::v1::schema::{
+        Plan, PlanEntry, PlanEntryPriority, PlanEntryStatus, PlanRemoved, PlanUpdate,
+        PlanUpdateContent, SessionId,
+    };
+    use pretty_assertions::assert_eq;
+
+    fn session_notification(update: SessionUpdate) -> SessionNotification {
+        SessionNotification::new(SessionId::from("session-1"), update)
+    }
+
+    #[test]
+    fn command_for_plan_update_maps_to_plan() {
+        let update = SessionUpdate::Plan(Plan::new(vec![PlanEntry::new(
+            "Step 1",
+            PlanEntryPriority::High,
+            PlanEntryStatus::Pending,
+        )]));
+        assert_eq!(Handler::command_for_update(&update), Some(Commands::Plan));
+    }
+
+    #[test]
+    fn command_for_plan_update_items_maps_to_plan_update() {
+        let update = SessionUpdate::PlanUpdate(PlanUpdate::new(PlanUpdateContent::items(
+            "plan-1",
+            vec![PlanEntry::new(
+                "Step 1",
+                PlanEntryPriority::High,
+                PlanEntryStatus::Pending,
+            )],
+        )));
+        assert_eq!(
+            Handler::command_for_update(&update),
+            Some(Commands::PlanUpdate)
+        );
+    }
+
+    #[test]
+    fn command_for_plan_update_markdown_maps_to_plan_update() {
+        let update = SessionUpdate::PlanUpdate(PlanUpdate::new(PlanUpdateContent::markdown(
+            "plan-2",
+            "## Plan\n- step",
+        )));
+        assert_eq!(
+            Handler::command_for_update(&update),
+            Some(Commands::PlanUpdate)
+        );
+    }
+
+    #[test]
+    fn command_for_plan_removed_maps_to_plan_removed() {
+        let update = SessionUpdate::PlanRemoved(PlanRemoved::new("plan-1"));
+        assert_eq!(
+            Handler::command_for_update(&update),
+            Some(Commands::PlanRemoved)
+        );
+    }
+
+    #[test]
+    fn plan_update_items_serializes_session_update_name() {
+        let notification = session_notification(SessionUpdate::PlanUpdate(PlanUpdate::new(
+            PlanUpdateContent::items(
+                "plan-1",
+                vec![PlanEntry::new(
+                    "Step 1",
+                    PlanEntryPriority::High,
+                    PlanEntryStatus::Pending,
+                )],
+            ),
+        )));
+        let value = serde_json::to_value(notification).unwrap();
+        assert_eq!(value["update"]["sessionUpdate"], "plan_update");
+    }
+
+    #[test]
+    fn plan_update_items_serializes_plan_id() {
+        let notification = session_notification(SessionUpdate::PlanUpdate(PlanUpdate::new(
+            PlanUpdateContent::items("plan-1", vec![]),
+        )));
+        let value = serde_json::to_value(notification).unwrap();
+        assert_eq!(value["update"]["plan"]["planId"], "plan-1");
+    }
+
+    #[test]
+    fn plan_update_items_serializes_plan_type() {
+        let notification = session_notification(SessionUpdate::PlanUpdate(PlanUpdate::new(
+            PlanUpdateContent::items("plan-1", vec![]),
+        )));
+        let value = serde_json::to_value(notification).unwrap();
+        assert_eq!(value["update"]["plan"]["type"], "items");
+    }
+
+    #[test]
+    fn plan_update_markdown_serializes_content() {
+        let notification = session_notification(SessionUpdate::PlanUpdate(PlanUpdate::new(
+            PlanUpdateContent::markdown("plan-2", "## Plan"),
+        )));
+        let value = serde_json::to_value(notification).unwrap();
+        assert_eq!(value["update"]["plan"]["content"], "## Plan");
+    }
+
+    #[test]
+    fn plan_update_markdown_serializes_path_when_present() {
+        let notification = session_notification(SessionUpdate::PlanUpdate(PlanUpdate::new(
+            PlanUpdateContent::Markdown(
+                agent_client_protocol::v1::schema::PlanMarkdown::new("plan-2", "## Plan")
+                    .path(std::path::PathBuf::from("/tmp/PLAN.md")),
+            ),
+        )));
+        let value = serde_json::to_value(notification).unwrap();
+        assert_eq!(value["update"]["plan"]["path"], "/tmp/PLAN.md");
+    }
+
+    #[test]
+    fn plan_update_markdown_omits_path_when_absent() {
+        let notification = session_notification(SessionUpdate::PlanUpdate(PlanUpdate::new(
+            PlanUpdateContent::markdown("plan-2", "## Plan"),
+        )));
+        let value = serde_json::to_value(notification).unwrap();
+        assert!(value["update"]["plan"]["path"].is_null());
+    }
+
+    #[test]
+    fn plan_removed_serializes_session_update_name() {
+        let notification =
+            session_notification(SessionUpdate::PlanRemoved(PlanRemoved::new("plan-1")));
+        let value = serde_json::to_value(notification).unwrap();
+        assert_eq!(value["update"]["sessionUpdate"], "plan_removed");
+    }
+
+    #[test]
+    fn plan_removed_serializes_plan_id() {
+        let notification =
+            session_notification(SessionUpdate::PlanRemoved(PlanRemoved::new("plan-1")));
+        let value = serde_json::to_value(notification).unwrap();
+        assert_eq!(value["update"]["planId"], "plan-1");
+    }
+
+    #[test]
+    fn plan_update_deserializes_from_wire_json() {
+        let value = serde_json::json!({
+            "sessionId": "session-1",
+            "update": {
+                "sessionUpdate": "plan_update",
+                "plan": {
+                    "type": "markdown",
+                    "planId": "plan-2",
+                    "content": "## Plan",
+                    "path": "/tmp/PLAN.md"
+                }
+            }
+        });
+        let notification: SessionNotification = serde_json::from_value(value).unwrap();
+        assert_eq!(
+            Handler::command_for_update(&notification.update),
+            Some(Commands::PlanUpdate)
+        );
+    }
+
+    #[test]
+    fn plan_removed_deserializes_from_wire_json() {
+        let value = serde_json::json!({
+            "sessionId": "session-1",
+            "update": {
+                "sessionUpdate": "plan_removed",
+                "planId": "plan-1"
+            }
+        });
+        let notification: SessionNotification = serde_json::from_value(value).unwrap();
+        assert_eq!(
+            Handler::command_for_update(&notification.update),
+            Some(Commands::PlanRemoved)
+        );
+    }
+
+    #[test]
+    fn plan_deserializes_from_wire_json() {
+        let value = serde_json::json!({
+            "sessionId": "session-1",
+            "update": {
+                "sessionUpdate": "plan",
+                "entries": [
+                    { "content": "Step 1", "priority": "high", "status": "pending" }
+                ]
+            }
+        });
+        let notification: SessionNotification = serde_json::from_value(value).unwrap();
+        assert_eq!(
+            Handler::command_for_update(&notification.update),
+            Some(Commands::Plan)
+        );
     }
 }
