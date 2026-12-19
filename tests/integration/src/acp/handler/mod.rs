@@ -12,7 +12,8 @@ use agent_client_protocol::{
     v1::schema::{
         AgentCapabilities, CompactionStatus, CompactionSummaryChunk, CompactionUpdate,
         CompleteElicitationNotification, ContentBlock, ContentChunk, ElicitationId,
-        InitializeResponse, LoadSessionResponse, NewSessionResponse, Notice, NoticeSeverity,
+        InitializeResponse, LoadSessionResponse, NewSessionResponse, Notice, NoticeSeverity, Plan,
+        PlanEntry, PlanEntryPriority, PlanEntryStatus, PlanRemoved, PlanUpdate, PlanUpdateContent,
         ResumeSessionResponse, SessionCapabilities, SessionConfigKind, SessionConfigOption,
         SessionConfigOptionCategory, SessionConfigSelectOption, SessionMode, SessionModeState,
         SessionNotification, SessionResumeCapabilities, SessionUpdate,
@@ -341,6 +342,57 @@ fn test_session_notification_compaction_summary_chunk_succeeds() -> nvim_oxi::Re
         Ok(()),
         "Compaction summary chunk notification should succeed"
     );
+
+    Ok(())
+}
+
+#[nvim_oxi::test]
+fn test_session_notification_plan_update_succeeds() -> nvim_oxi::Result<()> {
+    let state = Arc::new(Mutex::new(PluginState::default()));
+
+    let handler = Handler::new(
+        state.clone(),
+        mock_connection_manager(&state),
+        mock_runtime(),
+        Rc::new(MockRequestHandler::new()),
+    )
+    .expect("Handler creation should succeed");
+
+    let plan = PlanUpdate::new(PlanUpdateContent::items(
+        "plan-1",
+        vec![PlanEntry::new(
+            "Step 1",
+            PlanEntryPriority::High,
+            PlanEntryStatus::Pending,
+        )],
+    ));
+    let notification = SessionNotification::new("session_id", SessionUpdate::PlanUpdate(plan));
+    let res: agent_client_protocol::Result<()> =
+        smol::block_on(handler.session_notification(notification));
+    assert_eq!(res, Ok(()), "PlanUpdate notification should succeed");
+
+    Ok(())
+}
+
+#[nvim_oxi::test]
+fn test_session_notification_plan_removed_succeeds() -> nvim_oxi::Result<()> {
+    let state = Arc::new(Mutex::new(PluginState::default()));
+
+    let handler = Handler::new(
+        state.clone(),
+        mock_connection_manager(&state),
+        mock_runtime(),
+        Rc::new(MockRequestHandler::new()),
+    )
+    .expect("Handler creation should succeed");
+
+    let notification = SessionNotification::new(
+        "session_id",
+        SessionUpdate::PlanRemoved(PlanRemoved::new("plan-1")),
+    );
+    let res: agent_client_protocol::Result<()> =
+        smol::block_on(handler.session_notification(notification));
+    assert_eq!(res, Ok(()), "PlanRemoved notification should succeed");
 
     Ok(())
 }

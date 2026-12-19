@@ -2092,7 +2092,7 @@ Below is a list of all autocommands and their associated data (passed to the cal
     </tr>
     <tr>
       <td><code>Plan</code></td>
-      <td>Agent generates a plan</td>
+      <td>Agent generates a plan (<code>plan</code> session update)</td>
       <td>🤖 Agent</td>
       <td><pre><code class="language-json">{
   "sessionId": "string",
@@ -2102,6 +2102,38 @@ Below is a list of all autocommands and their associated data (passed to the cal
     "entries": [
       { "content": "string", "priority": "High | Medium | Low", "status": "Pending | InProgress | Completed | Cancelled" }
     ]
+  }
+}</code></pre></td>
+    </tr>
+    <tr>
+      <td><code>PlanRemoved</code></td>
+      <td>Agent removes/dismisses a plan</td>
+      <td>🤖 Agent</td>
+      <td><pre><code class="language-json">{
+  "sessionId": "string",
+  "promptId": "uuid string",
+  "update": {
+    "sessionUpdate": "plan_removed",
+    "planId": "string"
+  }
+}</code></pre></td>
+    </tr>
+    <tr>
+      <td><code>PlanUpdate</code></td>
+      <td>Agent creates or replaces a plan (ACP plan operations; supports multiple plans via <code>planId</code>)</td>
+      <td>🤖 Agent</td>
+      <td><pre><code class="language-json">{
+  "sessionId": "string",
+  "promptId": "uuid string",
+  "update": {
+    "sessionUpdate": "plan_update",
+    "plan": {
+      "type": "items | markdown",
+      "planId": "string",
+      "entries": [{ "content": "string", "priority": "high | medium | low", "status": "pending | in_progress | completed" }],
+      "content": "string (markdown plans)",
+      "path": "/absolute/path/to/plan.md (optional, markdown plans)"
+    }
   }
 }</code></pre></td>
     </tr>
@@ -2840,16 +2872,18 @@ cargo build --release
 ## 📋 TODO:
 
 -- functionality
+- [ ] [Subagent Sessions](https://agentclientprotocol.com/rfds/subagents)
+- [ ] [speed-config-category](https://agentclientprotocol.com/rfds/speed-config-category)
+- [ ] [Agent Authentication State Query](https://agentclientprotocol.com/rfds/get-auth-state)
+- [ ] [session-set-title](https://agentclientprotocol.com/rfds/session-set-title)
+- [ ] [session-options](https://agentclientprotocol.com/rfds/session-options)
 - [ ] Support "unstable"/proposed ACP methods
   - [ ] [Fork sessions](https://agentclientprotocol.com/rfds/session-fork)
   - [ ] [Agent Extensions via ACP Proxies](https://agentclientprotocol.com/rfds/proxy-chains)
   - [ ] [ACP over MCP](https://agentclientprotocol.com/rfds/mcp-over-acp)
   - [ ] [Represent deleted files in diff](https://agentclientprotocol.com/rfds/diff-delete)
   - [ ] [Configurable LLM Providers](https://agentclientprotocol.com/rfds/custom-llm-endpoint)
-  - [ ] [Plan Operations Support](https://agentclientprotocol.com/rfds/plan-operations)
   - [ ] [End-Turn Token Usage](https://agentclientprotocol.com/rfds/end-turn-token-usage)
-  - [ ] [Agent Authentication State Query](https://agentclientprotocol.com/rfds/get-auth-state)
-  - [ ] [Subagent Sessions](https://agentclientprotocol.com/rfds/subagents)
 
 -- nice to haves
 - [ ] research RLM ([example](https://github.com/JaredStewart/coderlm))
