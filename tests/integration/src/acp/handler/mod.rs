@@ -2238,7 +2238,7 @@ fn test_session_notification_subagent_update_records_handler_agent() -> nvim_oxi
     )
     .expect("Handler creation should succeed");
     let agent = Assistant::from("copilot");
-    let handler = handler.for_agent(agent.clone());
+    let handler = handler.set_agent(agent.clone());
 
     let update = SubagentUpdate::new("child-1");
     smol::block_on(handler.session_notification(SessionNotification::new(

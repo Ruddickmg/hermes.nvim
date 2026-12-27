@@ -523,7 +523,7 @@ impl ConnectionManager {
             .client_info(Implementation::new("hermes", env!("CARGO_PKG_VERSION")).title("Hermes"))
             .client_capabilities(client_capabilities);
 
-        let handler = Arc::new(handler.for_agent(agent.clone()));
+        let handler = Arc::new(handler.set_agent(agent.clone()));
         let thread_agent = agent.clone();
         trace!("Starting agent communication in new thread");
 
