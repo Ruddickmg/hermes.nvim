@@ -758,7 +758,7 @@ local hermes = require("hermes")
 local Autocommand = hermes.Autocommand
 local session_id = 'session-id-from-create-session-response'
 
--- call signature (session ID or pending request ID)
+-- call signature (session ID, sub-agent session ID, or pending request ID)
 hermes.cancel(session_id)
 
 -- example
@@ -1493,28 +1493,6 @@ Below is a list of all autocommands and their associated data (passed to the cal
 
 > [!TIP]
 > Every autocommand's payload has a corresponding LuaLS class named after the autocommand (e.g. `AgentTextMessage` delivers a `HermesAgentTextMessage` payload, `PermissionRequest` delivers a `HermesPermissionRequest`, `ConfigOptions` delivers a `HermesConfigOptions` array). Cast `args.data` inside your callback — as in the example above — to get completion and type checking for the payload fields.
-
-> [!NOTE]
-> [Subagent Sessions](https://agentclientprotocol.com/rfds/subagents) are supported via `SubagentUpdate`, `SessionMessage`, and `SessionMessageChunk`. Hermes advertises the `subagents` client capability only when at least one of those autocommands has a listener. Notifications for agent-owned child sessions reuse the same `sessionId` / `promptId` envelope; because child sessions are not created by the client, Hermes assigns a stable synthetic `promptId` for each child `sessionId`.
-
-```lua
-local hermes = require("hermes")
-local Autocommand = hermes.Autocommand
-
-vim.api.nvim_create_autocmd("User", {
-  group = "hermes",
-  pattern = Autocommand.SubagentUpdate,
-  callback = function(args)
-    ---@type HermesSubagentUpdate
-    local data = args.data
-    local child_id = data.update.sessionId
-    if data.update.capabilities and data.update.capabilities.cancel then
-      -- The agent permits cancelling this child session
-      -- hermes.cancel(child_id)
-    end
-  end,
-})
-```
 
 <table>
   <thead>
