@@ -128,6 +128,7 @@ impl Api {
     #[tracing::instrument(level = "trace", skip(self))]
     pub async fn load_session(&self, (session_id, maybe_config): LoadSessionArgs) -> Result<()> {
         let config = maybe_config.unwrap_or_default();
+        let subagent_root = session_id.clone();
         let state = self.state.lock().await;
         let project_root = state.config.project_root.clone();
         let store_history = state.config.session.store_history;
@@ -221,6 +222,12 @@ impl Api {
             Ok(())
         };
         drop(connection_manager);
+        if result.is_err() {
+            self.state
+                .lock()
+                .await
+                .remove_subagent_subtree(&subagent_root);
+        }
         result
     }
 }

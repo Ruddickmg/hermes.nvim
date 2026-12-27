@@ -14,10 +14,12 @@ use agent_client_protocol::{
         CompleteElicitationNotification, ContentBlock, ContentChunk, ElicitationId,
         InitializeResponse, LoadSessionResponse, NewSessionResponse, Notice, NoticeSeverity, Plan,
         PlanEntry, PlanEntryPriority, PlanEntryStatus, PlanRemoved, PlanUpdate, PlanUpdateContent,
-        ResumeSessionResponse, SessionCapabilities, SessionConfigKind, SessionConfigOption,
-        SessionConfigOptionCategory, SessionConfigSelectOption, SessionMode, SessionModeState,
-        SessionNotification, SessionResumeCapabilities, SessionUpdate,
-        SetSessionConfigOptionResponse, SetSessionModeResponse, TextContent, UsageUpdate,
+        ResumeSessionResponse, SessionCancelCapabilities, SessionCapabilities, SessionConfigKind,
+        SessionConfigOption, SessionConfigOptionCategory, SessionConfigSelectOption,
+        SessionMessage, SessionMessageChunk, SessionMode, SessionModeState, SessionNotification,
+        SessionResumeCapabilities, SessionUpdate, SetSessionConfigOptionResponse,
+        SetSessionModeResponse, SubagentSessionCapabilities, SubagentUpdate, TextContent,
+        UsageUpdate,
     },
 };
 use async_lock::Mutex;
@@ -240,6 +242,134 @@ fn test_session_notification_compaction_update_succeeds() -> nvim_oxi::Result<()
         smol::block_on(handler.session_notification(notification));
     assert_eq!(res, Ok(()), "Compaction update notification should succeed");
 
+    Ok(())
+}
+
+#[nvim_oxi::test]
+fn test_session_notification_subagent_update_registers_cancel_capability() -> nvim_oxi::Result<()> {
+    let state = Arc::new(Mutex::new(PluginState::default()));
+    let handler = Handler::new(
+        state.clone(),
+        mock_connection_manager(&state),
+        mock_runtime(),
+        Rc::new(MockRequestHandler::new()),
+    )
+    .expect("Handler creation should succeed");
+
+    let update = SubagentUpdate::new("child-1")
+        .capabilities(SubagentSessionCapabilities::new().cancel(SessionCancelCapabilities::new()));
+    let notification = SessionNotification::new("parent-1", SessionUpdate::SubagentUpdate(update));
+    smol::block_on(handler.session_notification(notification))
+        .expect("Subagent update notification should succeed");
+
+    let state = smol::block_on(state.lock());
+    assert_eq!(
+        state.can_cancel_subagent("child-1"),
+        true,
+        "Subagent with cancel capability should be cancellable"
+    );
+    Ok(())
+}
+
+#[nvim_oxi::test]
+fn test_session_notification_subagent_update_revokes_cancel_capability() -> nvim_oxi::Result<()> {
+    let state = Arc::new(Mutex::new(PluginState::default()));
+    let handler = Handler::new(
+        state.clone(),
+        mock_connection_manager(&state),
+        mock_runtime(),
+        Rc::new(MockRequestHandler::new()),
+    )
+    .expect("Handler creation should succeed");
+
+    let announce = SubagentUpdate::new("child-1")
+        .capabilities(SubagentSessionCapabilities::new().cancel(SessionCancelCapabilities::new()));
+    smol::block_on(handler.session_notification(SessionNotification::new(
+        "parent-1",
+        SessionUpdate::SubagentUpdate(announce),
+    )))
+    .expect("Announcement should succeed");
+
+    let revoke = SubagentUpdate::new("child-1")
+        .capabilities(agent_client_protocol::schema::MaybeUndefined::Null);
+    smol::block_on(handler.session_notification(SessionNotification::new(
+        "parent-1",
+        SessionUpdate::SubagentUpdate(revoke),
+    )))
+    .expect("Capability revocation should succeed");
+
+    let state = smol::block_on(state.lock());
+    assert_eq!(
+        state.can_cancel_subagent("child-1"),
+        false,
+        "Revoked cancel capability should disallow cancellation"
+    );
+    Ok(())
+}
+
+#[nvim_oxi::test]
+fn test_replay_session_notifications_does_not_grant_subagent_cancel() -> nvim_oxi::Result<()> {
+    let state = Arc::new(Mutex::new(PluginState::default()));
+    let handler = Handler::new(
+        state.clone(),
+        mock_connection_manager(&state),
+        mock_runtime(),
+        Rc::new(MockRequestHandler::new()),
+    )
+    .expect("Handler creation should succeed");
+
+    let update = SubagentUpdate::new("child-1")
+        .capabilities(SubagentSessionCapabilities::new().cancel(SessionCancelCapabilities::new()));
+    let notification = SessionNotification::new("parent-1", SessionUpdate::SubagentUpdate(update));
+    smol::block_on(handler.replay_session_notifications(vec![notification]))
+        .expect("Historical replay should succeed");
+
+    let state = smol::block_on(state.lock());
+    assert_eq!(
+        state.can_cancel_subagent("child-1"),
+        false,
+        "Historical capability patches must not authorize cancellation"
+    );
+    Ok(())
+}
+
+#[nvim_oxi::test]
+fn test_session_notification_session_message_succeeds() -> nvim_oxi::Result<()> {
+    let state = Arc::new(Mutex::new(PluginState::default()));
+    let handler = Handler::new(
+        state.clone(),
+        mock_connection_manager(&state),
+        mock_runtime(),
+        Rc::new(MockRequestHandler::new()),
+    )
+    .expect("Handler creation should succeed");
+
+    let message =
+        SessionMessage::new("msg-1").content(vec![ContentBlock::Text(TextContent::new("hello"))]);
+    let notification = SessionNotification::new("parent-1", SessionUpdate::SessionMessage(message));
+    let res: agent_client_protocol::Result<()> =
+        smol::block_on(handler.session_notification(notification));
+    assert_eq!(res, Ok(()), "Session message notification should succeed");
+    Ok(())
+}
+
+#[nvim_oxi::test]
+fn test_session_notification_session_message_chunk_succeeds() -> nvim_oxi::Result<()> {
+    let state = Arc::new(Mutex::new(PluginState::default()));
+    let handler = Handler::new(
+        state.clone(),
+        mock_connection_manager(&state),
+        mock_runtime(),
+        Rc::new(MockRequestHandler::new()),
+    )
+    .expect("Handler creation should succeed");
+
+    let chunk = SessionMessageChunk::new("msg-1", ContentBlock::Text(TextContent::new("hello")));
+    let notification =
+        SessionNotification::new("child-1", SessionUpdate::SessionMessageChunk(chunk));
+    let res: agent_client_protocol::Result<()> =
+        smol::block_on(handler.session_notification(notification));
+    assert_eq!(res, Ok(()), "Session message chunk should succeed");
     Ok(())
 }
 

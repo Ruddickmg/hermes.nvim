@@ -415,7 +415,35 @@ Autocommands triggered: ~
 hermes.cancel() cancels the current operation of the agent (e.g., stop
 generating text, stop a tool call in progress, etc). The argument may be a
 session ID, or the requestId of a pending incoming request (from a
-PermissionRequest/ReadTextFile/etc. autocommand payload).
+PermissionRequest/ReadTextFile/etc. autocommand payload). A subagent session ID
+is accepted only if the agent granted `cancel` in its SubagentUpdate
+capabilities.
+
+Subagent sessions (https://agentclientprotocol.com/rfds/subagents) deliver
+SubagentUpdate, SessionMessage, and SessionMessageChunk autocommands with raw
+ACP SessionUpdate payloads. Hermes advertises the `subagents` client capability
+only when at least one of those autocommands has a listener. Child session
+notifications reuse the standard `sessionId`/`promptId` envelope; Hermes assigns
+a stable synthetic `promptId` for each child `sessionId`.
+
+Example: >
+    local hermes = require("hermes")
+    local Autocommand = hermes.Autocommand
+
+    vim.api.nvim_create_autocmd("User", {
+        group = "hermes",
+        pattern = Autocommand.SubagentUpdate,
+        callback = function(args)
+            ---@type HermesSubagentUpdate
+            local data = args.data
+            local child_id = data.update.sessionId
+            if data.update.capabilities and data.update.capabilities.cancel then
+                -- The agent permits cancelling this child session
+                -- hermes.cancel(child_id)
+            end
+        end
+    })
+<
 
 set_mode/set_model/set_thought_level take a session ID and the mode/model/
 thought level ID. modes()/models()/thought_levels() fire the corresponding
@@ -847,12 +875,18 @@ notifications sourced from the agent.
 *SessionDeleted*                Session deleted (delete_session())
 *SessionForked*                 Session forked successfully (fork_session())
 *SessionLoaded*                 Session loaded successfully (load_session())
+*SessionMessage*                Complete message upsert in a session transcript
+                                 (subagent sessions)
+*SessionMessageChunk*           Streamed content block appended to a message
+                                 (subagent sessions)
 *SessionModelUpdated*           Session model updated (set_model())
 *SessionResumed*                Session resumed successfully
                                  (resume_session())
 *SessionsListed*                Session list received (list_sessions())
 *SessionUpdate*                 Session metadata updated (title, timestamps,
                                  etc)
+*SubagentUpdate*                Agent announces or updates an owned child
+                                 session (subagent sessions)
 *TerminalAuthentication*        Terminal auth method selected, run it in a
                                  terminal (authenticate())
 *TerminalCreate*                Agent requests to create a terminal

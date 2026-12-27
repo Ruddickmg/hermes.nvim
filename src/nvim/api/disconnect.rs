@@ -89,6 +89,7 @@ impl Api {
             DisconnectArgs::All => connection_manager.close_all(),
         };
         drop(connection_manager);
+        self.state.lock().await.clear_subagents();
         result
     }
 }

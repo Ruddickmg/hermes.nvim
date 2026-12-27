@@ -10,8 +10,8 @@ impl Api {
     #[tracing::instrument(level = "trace", skip(self))]
     pub async fn cancel(&self, id: String) -> Result<()> {
         let state = self.state.lock().await;
-        let session = state.get_session_info(&id);
-        let is_session_id = session.is_some();
+        let is_session_id = state.get_session_info(&id).is_some();
+        let can_cancel_subagent = state.can_cancel_subagent(&id);
         drop(state);
         let connection_manager = self.connection_manager.lock().await;
         let connection = connection_manager
@@ -19,7 +19,7 @@ impl Api {
             .await
             .ok_or_else(|| Error::Connection("No connection found".to_string()))?;
 
-        if is_session_id {
+        if is_session_id || can_cancel_subagent {
             connection
                 .cancel(CancelNotification::new(id.clone()))
                 .await?;

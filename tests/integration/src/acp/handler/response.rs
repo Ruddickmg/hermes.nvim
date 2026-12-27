@@ -1,13 +1,15 @@
 use crate::helpers::{MockRequestHandler, mock_connection_manager, mock_handler, mock_runtime};
 use agent_client_protocol::v1::schema::{
     AuthMethodTerminal, AuthenticateResponse, CloseSessionResponse, DeleteSessionResponse,
-    ForkSessionResponse, ListSessionsResponse, ResumeSessionResponse,
+    ForkSessionResponse, ListSessionsResponse, LoadSessionResponse, ResumeSessionResponse,
+    SessionCancelCapabilities, SessionId, SubagentSessionCapabilities, SubagentUpdate,
 };
 use async_lock::Mutex;
 use hermes::acp::connection::Assistant;
 use hermes::acp::handler::Handler;
 use hermes::acp::session_info::SessionDetails;
 use hermes::nvim::state::PluginState;
+use pretty_assertions::assert_eq;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -269,6 +271,70 @@ fn session_deleted_removes_prompt() -> nvim_oxi::Result<()> {
     assert!(
         !locked.prompt.contains_key(&session_id),
         "prompt should be removed after delete"
+    );
+    Ok(())
+}
+
+#[nvim_oxi::test]
+fn session_loaded_invalidates_subagent_capabilities() -> nvim_oxi::Result<()> {
+    let state = Arc::new(Mutex::new(PluginState::default()));
+    let handler = Handler::new(
+        state.clone(),
+        mock_connection_manager(&state),
+        mock_runtime(),
+        Rc::new(MockRequestHandler::new()),
+    )
+    .expect("Handler creation should succeed");
+
+    let update = SubagentUpdate::new(SessionId::from("child-1"))
+        .capabilities(SubagentSessionCapabilities::new().cancel(SessionCancelCapabilities::new()));
+    {
+        let mut locked = smol::block_on(state.lock());
+        locked.upsert_subagent("test-session".to_string(), &update);
+    }
+
+    smol::block_on(
+        handler.session_loaded("test-session".to_string(), LoadSessionResponse::default()),
+    )
+    .map_err(|e| nvim_oxi::api::Error::Other(e.to_string()))?;
+
+    let locked = smol::block_on(state.lock());
+    assert_eq!(
+        locked.can_cancel_subagent("child-1"),
+        false,
+        "load should invalidate cached child cancel authorization"
+    );
+    Ok(())
+}
+
+#[nvim_oxi::test]
+fn session_resumed_invalidates_subagent_capabilities() -> nvim_oxi::Result<()> {
+    let state = Arc::new(Mutex::new(PluginState::default()));
+    let handler = Handler::new(
+        state.clone(),
+        mock_connection_manager(&state),
+        mock_runtime(),
+        Rc::new(MockRequestHandler::new()),
+    )
+    .expect("Handler creation should succeed");
+
+    let update = SubagentUpdate::new(SessionId::from("child-1"))
+        .capabilities(SubagentSessionCapabilities::new().cancel(SessionCancelCapabilities::new()));
+    {
+        let mut locked = smol::block_on(state.lock());
+        locked.upsert_subagent("test-session".to_string(), &update);
+    }
+
+    smol::block_on(
+        handler.session_resumed("test-session".to_string(), ResumeSessionResponse::default()),
+    )
+    .map_err(|e| nvim_oxi::api::Error::Other(e.to_string()))?;
+
+    let locked = smol::block_on(state.lock());
+    assert_eq!(
+        locked.can_cancel_subagent("child-1"),
+        false,
+        "resume should invalidate cached child cancel authorization"
     );
     Ok(())
 }

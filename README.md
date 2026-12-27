@@ -778,7 +778,7 @@ vim.api.nvim_create_autocmd("User", {
 > **Triggers:** [RequestCancelled](#requestcancelled) autocommand upon completion.
 
 > [!NOTE]
-> [RequestCancelled](#requestcancelled) may also be triggered by the agent (agents can cancel requests)
+> [RequestCancelled](#requestcancelled) may also be triggered by the agent (agents can cancel requests). A subagent session ID is accepted when the agent has granted `cancel` in its [SubagentUpdate](#subagentupdate) capabilities; otherwise only client-created/loaded session IDs and pending request IDs are accepted.
 
 ### 🎯 Set mode (**Optional**)
 
@@ -1493,6 +1493,28 @@ Below is a list of all autocommands and their associated data (passed to the cal
 
 > [!TIP]
 > Every autocommand's payload has a corresponding LuaLS class named after the autocommand (e.g. `AgentTextMessage` delivers a `HermesAgentTextMessage` payload, `PermissionRequest` delivers a `HermesPermissionRequest`, `ConfigOptions` delivers a `HermesConfigOptions` array). Cast `args.data` inside your callback — as in the example above — to get completion and type checking for the payload fields.
+
+> [!NOTE]
+> [Subagent Sessions](https://agentclientprotocol.com/rfds/subagents) are supported via `SubagentUpdate`, `SessionMessage`, and `SessionMessageChunk`. Hermes advertises the `subagents` client capability only when at least one of those autocommands has a listener. Notifications for agent-owned child sessions reuse the same `sessionId` / `promptId` envelope; because child sessions are not created by the client, Hermes assigns a stable synthetic `promptId` for each child `sessionId`.
+
+```lua
+local hermes = require("hermes")
+local Autocommand = hermes.Autocommand
+
+vim.api.nvim_create_autocmd("User", {
+  group = "hermes",
+  pattern = Autocommand.SubagentUpdate,
+  callback = function(args)
+    ---@type HermesSubagentUpdate
+    local data = args.data
+    local child_id = data.update.sessionId
+    if data.update.capabilities and data.update.capabilities.cancel then
+      -- The agent permits cancelling this child session
+      -- hermes.cancel(child_id)
+    end
+  end,
+})
+```
 
 <table>
   <thead>
@@ -2308,6 +2330,49 @@ Below is a list of all autocommands and their associated data (passed to the cal
   ]
 }</code></pre></td>
     </tr>
+    <tr id="sessionmessage">
+      <td><code>SessionMessage</code></td>
+      <td>A complete message upsert within a session transcript (subagent sessions)</td>
+      <td>🤖 Agent</td>
+      <td><pre><code class="language-json">{
+  "sessionId": "string",
+  "promptId": "uuid string",
+  "update": {
+    "sessionUpdate": "session_message",
+    "messageId": "string",
+    "senderSessionId": "string (optional)",
+    "recipientSessionId": "string (optional)",
+    "senderMessageId": "string (optional)",
+    "recipientMessageId": "string (optional)",
+    "content": [
+      {
+        "type": "text | image | audio | resource | resource_link",
+        "text": "string (text)",
+        ...
+      }
+    ],
+    "_meta": "object (optional)"
+  }
+}</code></pre></td>
+    </tr>
+    <tr id="sessionmessagechunk">
+      <td><code>SessionMessageChunk</code></td>
+      <td>A streamed content block appended to a message (subagent sessions)</td>
+      <td>🤖 Agent</td>
+      <td><pre><code class="language-json">{
+  "sessionId": "string",
+  "promptId": "uuid string",
+  "update": {
+    "sessionUpdate": "session_message_chunk",
+    "messageId": "string",
+    "content": {
+      "type": "text | image | audio | resource | resource_link",
+      "text": "string (text)",
+      ...
+    }
+  }
+}</code></pre></td>
+    </tr>
     <tr id="sessionmodelupdated">
       <td><code>SessionModelUpdated</code></td>
       <td>Session model updated</td>
@@ -2384,6 +2449,32 @@ Below is a list of all autocommands and their associated data (passed to the cal
     "sessionUpdate": "session_info_update",
     "title": "string (optional)",
     "updatedAt": "string (optional)"
+  }
+}</code></pre></td>
+    </tr>
+    <tr id="subagentupdate">
+      <td><code>SubagentUpdate</code></td>
+      <td>Agent announces or updates an owned child session (subagent sessions)</td>
+      <td>🤖 Agent</td>
+      <td><pre><code class="language-json">{
+  "sessionId": "string",
+  "promptId": "uuid string",
+  "update": {
+    "sessionUpdate": "subagent_update",
+    "sessionId": "string (child session ID)",
+    "title": "string (optional, omitted = unchanged, null = cleared)",
+    "description": "string (optional, omitted = unchanged, null = cleared)",
+    "capabilities": {
+      "cancel": {}
+    },
+    "state": {
+      "state": "running | requires_action | idle | unknown",
+      "stopReason": "string (optional)",
+      "error": { "code": "number", "message": "string" }
+    },
+    "cwd": "string (optional)",
+    "additionalDirectories": ["string (optional)"],
+    "_meta": "object (optional)"
   }
 }</code></pre></td>
     </tr>
@@ -2872,7 +2963,6 @@ cargo build --release
 ## 📋 TODO:
 
 -- functionality
-- [ ] [Subagent Sessions](https://agentclientprotocol.com/rfds/subagents)
 - [ ] [speed-config-category](https://agentclientprotocol.com/rfds/speed-config-category)
 - [ ] [Agent Authentication State Query](https://agentclientprotocol.com/rfds/get-auth-state)
 - [ ] [session-set-title](https://agentclientprotocol.com/rfds/session-set-title)

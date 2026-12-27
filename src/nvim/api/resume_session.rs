@@ -131,6 +131,14 @@ impl Api {
             return Ok(());
         }
 
+        // Discard cached child capabilities before resuming; current updates
+        // after the response will re-register the children.
+        let subagent_root = session_id.clone();
+        self.state
+            .lock()
+            .await
+            .remove_subagent_subtree(&subagent_root);
+
         let mut request = agent_client_protocol::v1::schema::ResumeSessionRequest::new(
             agent_client_protocol::v1::schema::SessionId::from(session_id),
             config.cwd.unwrap_or(project_root),
@@ -155,6 +163,12 @@ impl Api {
             .ok_or_else(|| Error::Connection("No connection found".to_string()))?;
         let result = connection.resume_session(request).await;
         drop(connection_manager);
+        if result.is_err() {
+            self.state
+                .lock()
+                .await
+                .remove_subagent_subtree(&subagent_root);
+        }
         result
     }
 }

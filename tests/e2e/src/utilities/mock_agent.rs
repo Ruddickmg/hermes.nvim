@@ -526,8 +526,19 @@ fn build_mock_agent_builder(
             on_receive_request!(),
         )
         .on_receive_notification(
-            move |_notification: CancelNotification, _cx: ConnectionTo<acp::Client>| async move {
-                Ok(())
+            {
+                let config = config.clone();
+                move |notification: CancelNotification, _cx: ConnectionTo<acp::Client>| {
+                    let config = config.clone();
+                    async move {
+                        config
+                            .lock()
+                            .unwrap()
+                            .cancelled_session_ids
+                            .push(notification.session_id.to_string());
+                        Ok(())
+                    }
+                }
             },
             on_receive_notification!(),
         )
@@ -946,6 +957,16 @@ async fn handle_prompt(
                 SessionNotification::new(request.session_id.clone(), SessionUpdate::Notice(notice));
             cx.send_notification(notification)
                 .map_err(|e| internal_error(format!("notice failed: {}", e)))?;
+        }
+
+        // Send extra session notifications (subagents, session messages, chunks)
+        let extra_notifications = {
+            let config = config.lock().unwrap();
+            config.session_notifications.clone()
+        };
+        for notification in extra_notifications {
+            cx.send_notification(notification)
+                .map_err(|e| internal_error(format!("session notification failed: {}", e)))?;
         }
 
         // Echo back the prompt content as agent message chunks

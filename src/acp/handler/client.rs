@@ -127,6 +127,9 @@ impl Handler {
             SessionUpdate::Notice(_) => Some(Commands::Notice),
             SessionUpdate::CompactionUpdate(_) => Some(Commands::CompactionUpdate),
             SessionUpdate::CompactionSummaryChunk(_) => Some(Commands::CompactionSummaryChunk),
+            SessionUpdate::SubagentUpdate(_) => Some(Commands::SubagentUpdate),
+            SessionUpdate::SessionMessage(_) => Some(Commands::SessionMessage),
+            SessionUpdate::SessionMessageChunk(_) => Some(Commands::SessionMessageChunk),
             SessionUpdate::SessionInfoUpdate(_) => Some(Commands::SessionUpdate),
             SessionUpdate::UserMessageChunk(_)
             | SessionUpdate::AgentMessageChunk(_)
@@ -191,6 +194,14 @@ impl Handler {
         let session_id = session_notification.session_id.to_string();
         let (command, hermes_notification) =
             self.process_notification(&session_notification).await?;
+        // Historical notifications replayed through `replay_session_notifications`
+        // must never populate live subagent mutation authorization.
+        if let SessionUpdate::SubagentUpdate(update) = &session_notification.update {
+            self.state
+                .lock()
+                .await
+                .upsert_subagent(session_id.clone(), update);
+        }
 
         let state = self.state.lock().await;
         if !matches!(session_notification.update, SessionUpdate::Notice(_))
@@ -408,8 +419,9 @@ fn session_id_from_scope(scope: &ElicitationScope) -> String {
 mod tests {
     use super::*;
     use agent_client_protocol::v1::schema::{
-        Plan, PlanEntry, PlanEntryPriority, PlanEntryStatus, PlanRemoved, PlanUpdate,
-        PlanUpdateContent, SessionId,
+        ContentBlock, Plan, PlanEntry, PlanEntryPriority, PlanEntryStatus, PlanRemoved, PlanUpdate,
+        PlanUpdateContent, SessionId, SessionMessage, SessionMessageChunk, SubagentUpdate,
+        TextContent,
     };
     use pretty_assertions::assert_eq;
 
@@ -596,6 +608,36 @@ mod tests {
         assert_eq!(
             Handler::command_for_update(&notification.update),
             Some(Commands::Plan)
+        );
+    }
+
+    #[test]
+    fn command_for_subagent_update_maps_to_subagent_update() {
+        let update = SessionUpdate::SubagentUpdate(SubagentUpdate::new(SessionId::from("child")));
+        assert_eq!(
+            Handler::command_for_update(&update),
+            Some(Commands::SubagentUpdate)
+        );
+    }
+
+    #[test]
+    fn command_for_session_message_maps_to_session_message() {
+        let update = SessionUpdate::SessionMessage(SessionMessage::new("msg-1"));
+        assert_eq!(
+            Handler::command_for_update(&update),
+            Some(Commands::SessionMessage)
+        );
+    }
+
+    #[test]
+    fn command_for_session_message_chunk_maps_to_session_message_chunk() {
+        let update = SessionUpdate::SessionMessageChunk(SessionMessageChunk::new(
+            "msg-1",
+            ContentBlock::Text(TextContent::new("hello")),
+        ));
+        assert_eq!(
+            Handler::command_for_update(&update),
+            Some(Commands::SessionMessageChunk)
         );
     }
 }
