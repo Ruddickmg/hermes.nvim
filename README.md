@@ -778,7 +778,7 @@ vim.api.nvim_create_autocmd("User", {
 > **Triggers:** [RequestCancelled](#requestcancelled) autocommand upon completion.
 
 > [!NOTE]
-> [RequestCancelled](#requestcancelled) may also be triggered by the agent (agents can cancel requests). A subagent session ID is accepted when the agent has granted `cancel` in its [SubagentUpdate](#subagentupdate) capabilities; otherwise only client-created/loaded session IDs and pending request IDs are accepted.
+> [RequestCancelled](#requestcancelled) may also be triggered by the agent (agents can cancel requests). A subagent session ID is accepted when the agent has granted `cancel` in its [SubAgentUpdate](#subagentupdate) capabilities; otherwise only client-created/loaded session IDs and pending request IDs are accepted.
 
 ### 🎯 Set mode (**Optional**)
 
@@ -2431,7 +2431,7 @@ Below is a list of all autocommands and their associated data (passed to the cal
 }</code></pre></td>
     </tr>
     <tr id="subagentupdate">
-      <td><code>SubagentUpdate</code></td>
+      <td><code>SubAgentUpdate</code></td>
       <td>Agent announces or updates an owned child session (subagent sessions)</td>
       <td>🤖 Agent</td>
       <td><pre><code class="language-json">{

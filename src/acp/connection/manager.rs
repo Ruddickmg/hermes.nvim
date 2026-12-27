@@ -413,7 +413,7 @@ fn build_session_capabilities(
 }
 
 fn subagents_supported() -> bool {
-    autocmd_listeners_attached(Commands::SubagentUpdate)
+    autocmd_listeners_attached(Commands::SubAgentUpdate)
         || autocmd_listeners_attached(Commands::SessionMessage)
         || autocmd_listeners_attached(Commands::SessionMessageChunk)
 }

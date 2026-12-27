@@ -51,7 +51,7 @@ pub enum Commands {
     Notice,
     CompactionUpdate,
     CompactionSummaryChunk,
-    SubagentUpdate,
+    SubAgentUpdate,
     SessionMessage,
     SessionMessageChunk,
 
@@ -135,7 +135,7 @@ impl TryFrom<&str> for Commands {
             "Notice" => Ok(Commands::Notice),
             "CompactionUpdate" => Ok(Commands::CompactionUpdate),
             "CompactionSummaryChunk" => Ok(Commands::CompactionSummaryChunk),
-            "SubagentUpdate" => Ok(Commands::SubagentUpdate),
+            "SubAgentUpdate" => Ok(Commands::SubAgentUpdate),
             "SessionMessage" => Ok(Commands::SessionMessage),
             "SessionMessageChunk" => Ok(Commands::SessionMessageChunk),
 
@@ -794,10 +794,10 @@ mod tests {
     }
 
     #[test]
-    fn test_commands_subagent_update() {
+    fn test_commands_sub_agent_update() {
         assert_eq!(
-            Commands::try_from("SubagentUpdate").unwrap(),
-            Commands::SubagentUpdate
+            Commands::try_from("SubAgentUpdate").unwrap(),
+            Commands::SubAgentUpdate
         );
     }
 
@@ -818,8 +818,8 @@ mod tests {
     }
 
     #[test]
-    fn test_commands_subagent_display_roundtrip() {
-        assert_eq!(Commands::SubagentUpdate.to_string(), "SubagentUpdate");
+    fn test_commands_sub_agent_display_roundtrip() {
+        assert_eq!(Commands::SubAgentUpdate.to_string(), "SubAgentUpdate");
     }
 
     #[test]

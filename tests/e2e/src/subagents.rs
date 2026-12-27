@@ -165,11 +165,11 @@ fn settle() {
     }
 }
 
-/// `subagents` capability is advertised when a SubagentUpdate listener exists.
+/// `subagents` capability is advertised when a SubAgentUpdate listener exists.
 #[nvim_oxi::test]
 fn test_subagents_capability_advertised_with_subagent_update_listener()
 -> Result<(), nvim_oxi::Error> {
-    let _wait = listen::<HermesNotification>(Commands::SubagentUpdate);
+    let _wait = listen::<HermesNotification>(Commands::SubAgentUpdate);
     let harness = start(|config| config)?;
     let request = initialize_request(&harness)?;
     let subagents = request.client_capabilities.subagents.clone();
@@ -219,11 +219,11 @@ fn test_subagents_capability_not_advertised_without_listener() -> Result<(), nvi
     Ok(())
 }
 
-/// SubagentUpdate delivers the raw ACP payload with both outer sessionId and
+/// SubAgentUpdate delivers the raw ACP payload with both outer sessionId and
 /// child sessionId, plus a stable synthetic promptId.
 #[nvim_oxi::test]
 fn test_subagent_update_autocommand_receives_raw_payload() -> Result<(), nvim_oxi::Error> {
-    let wait = listen::<HermesNotification>(Commands::SubagentUpdate);
+    let wait = listen::<HermesNotification>(Commands::SubAgentUpdate);
     let harness = start(|config| {
         config.set_session_notifications(vec![
             cancel_granting_announcement("child-1"),
@@ -237,7 +237,7 @@ fn test_subagent_update_autocommand_receives_raw_payload() -> Result<(), nvim_ox
     })?;
     harness.prompt()?;
     let notification = wait(Duration::from_secs(TIMEOUT_IN_SECONDS))
-        .map_err(|_| make_err("SubagentUpdate autocommand did not fire"))?;
+        .map_err(|_| make_err("SubAgentUpdate autocommand did not fire"))?;
     harness.finish()?;
 
     assert_eq!(
@@ -245,7 +245,7 @@ fn test_subagent_update_autocommand_receives_raw_payload() -> Result<(), nvim_ox
         SessionUpdate::SubagentUpdate(
             SubagentUpdate::new(SessionId::from("child-1")).title("Updated Worker")
         ),
-        "SubagentUpdate should deliver the raw ACP update verbatim"
+        "SubAgentUpdate should deliver the raw ACP update verbatim"
     );
     Ok(())
 }
@@ -302,7 +302,7 @@ fn test_session_message_chunk_autocommand_receives_raw_payload() -> Result<(), n
 /// `session/cancel` to the agent.
 #[nvim_oxi::test]
 fn test_cancel_subagent_with_capability_sends_cancel_notification() -> Result<(), nvim_oxi::Error> {
-    let wait_subagent = listen::<HermesNotification>(Commands::SubagentUpdate);
+    let wait_subagent = listen::<HermesNotification>(Commands::SubAgentUpdate);
     let wait_prompt = listen::<PromptResponse>(Commands::Prompted);
     let harness = start(|config| {
         config.set_session_notifications(vec![cancel_granting_announcement("child-1")])
@@ -310,7 +310,7 @@ fn test_cancel_subagent_with_capability_sends_cancel_notification() -> Result<()
 
     harness.prompt()?;
     wait_subagent(Duration::from_secs(TIMEOUT_IN_SECONDS))
-        .map_err(|_| make_err("SubagentUpdate autocommand did not fire"))?;
+        .map_err(|_| make_err("SubAgentUpdate autocommand did not fire"))?;
     wait_prompt(Duration::from_secs(TIMEOUT_IN_SECONDS))
         .map_err(|_| make_err("Prompted autocommand did not fire"))?;
 
@@ -326,7 +326,7 @@ fn test_cancel_subagent_with_capability_sends_cancel_notification() -> Result<()
 /// A child without `cancel` capability cannot be cancelled by ID.
 #[nvim_oxi::test]
 fn test_cancel_subagent_without_capability_does_not_notify_agent() -> Result<(), nvim_oxi::Error> {
-    let wait_subagent = listen::<HermesNotification>(Commands::SubagentUpdate);
+    let wait_subagent = listen::<HermesNotification>(Commands::SubAgentUpdate);
     let wait_prompt = listen::<PromptResponse>(Commands::Prompted);
     let harness = start(|config| {
         config.set_session_notifications(vec![subagent_announcement("child-1", None)])
@@ -334,7 +334,7 @@ fn test_cancel_subagent_without_capability_does_not_notify_agent() -> Result<(),
 
     harness.prompt()?;
     wait_subagent(Duration::from_secs(TIMEOUT_IN_SECONDS))
-        .map_err(|_| make_err("SubagentUpdate autocommand did not fire"))?;
+        .map_err(|_| make_err("SubAgentUpdate autocommand did not fire"))?;
     wait_prompt(Duration::from_secs(TIMEOUT_IN_SECONDS))
         .map_err(|_| make_err("Prompted autocommand did not fire"))?;
 
@@ -351,7 +351,7 @@ fn test_cancel_subagent_without_capability_does_not_notify_agent() -> Result<(),
 #[nvim_oxi::test]
 fn test_cancel_subagent_after_capability_revocation_does_not_notify_agent()
 -> Result<(), nvim_oxi::Error> {
-    let wait_subagent = listen::<HermesNotification>(Commands::SubagentUpdate);
+    let wait_subagent = listen::<HermesNotification>(Commands::SubAgentUpdate);
     let wait_prompt = listen::<PromptResponse>(Commands::Prompted);
     let harness = start(|config| {
         config.set_session_notifications(vec![
@@ -368,7 +368,7 @@ fn test_cancel_subagent_after_capability_revocation_does_not_notify_agent()
 
     harness.prompt()?;
     wait_subagent(Duration::from_secs(TIMEOUT_IN_SECONDS))
-        .map_err(|_| make_err("SubagentUpdate autocommand did not fire"))?;
+        .map_err(|_| make_err("SubAgentUpdate autocommand did not fire"))?;
     wait_prompt(Duration::from_secs(TIMEOUT_IN_SECONDS))
         .map_err(|_| make_err("Prompted autocommand did not fire"))?;
 
@@ -385,7 +385,7 @@ fn test_cancel_subagent_after_capability_revocation_does_not_notify_agent()
 #[nvim_oxi::test]
 fn test_cancel_unknown_id_with_subagents_enabled_does_not_notify_agent()
 -> Result<(), nvim_oxi::Error> {
-    let _wait = listen::<HermesNotification>(Commands::SubagentUpdate);
+    let _wait = listen::<HermesNotification>(Commands::SubAgentUpdate);
     let harness = start(|config| config)?;
     harness.cancel("not-a-subagent")?;
     settle();

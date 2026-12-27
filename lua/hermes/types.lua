@@ -410,7 +410,7 @@
 ---@field stopReason? "end_turn"|"max_tokens"|"max_tokens_with_context_window"|"stop_sequence"|"cancelled"|"error"|"refusal"|string
 ---@field error? { code: number, message: string, data?: any }
 
----@class HermesSubagentUpdate: HermesSessionNotification
+---@class HermesSubAgentUpdate: HermesSessionNotification
 ---@field update { sessionUpdate: "subagent_update", sessionId: string, title?: string, description?: string, capabilities?: HermesSubagentSessionCapabilities, state?: HermesSubagentStateSnapshot, cwd?: string, additionalDirectories?: string[], _meta?: table }
 
 ---@class HermesSessionMessage: HermesSessionNotification
@@ -843,7 +843,7 @@ local Autocommand = {
 	SessionResumed = "SessionResumed",
 	SessionsListed = "SessionsListed",
 	SessionUpdate = "SessionUpdate",
-	SubagentUpdate = "SubagentUpdate",
+	SubAgentUpdate = "SubAgentUpdate",
 	TerminalAuthentication = "TerminalAuthentication",
 	TerminalCreate = "TerminalCreate",
 	TerminalExit = "TerminalExit",

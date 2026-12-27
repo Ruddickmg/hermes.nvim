@@ -416,11 +416,11 @@ hermes.cancel() cancels the current operation of the agent (e.g., stop
 generating text, stop a tool call in progress, etc). The argument may be a
 session ID, or the requestId of a pending incoming request (from a
 PermissionRequest/ReadTextFile/etc. autocommand payload). A subagent session ID
-is accepted only if the agent granted `cancel` in its SubagentUpdate
+is accepted only if the agent granted `cancel` in its SubAgentUpdate
 capabilities.
 
 Subagent sessions (https://agentclientprotocol.com/rfds/subagents) deliver
-SubagentUpdate, SessionMessage, and SessionMessageChunk autocommands with raw
+SubAgentUpdate, SessionMessage, and SessionMessageChunk autocommands with raw
 ACP SessionUpdate payloads. Hermes advertises the `subagents` client capability
 only when at least one of those autocommands has a listener. Child session
 notifications reuse the standard `sessionId`/`promptId` envelope; Hermes assigns
@@ -432,9 +432,9 @@ Example: >
 
     vim.api.nvim_create_autocmd("User", {
         group = "hermes",
-        pattern = Autocommand.SubagentUpdate,
+        pattern = Autocommand.SubAgentUpdate,
         callback = function(args)
-            ---@type HermesSubagentUpdate
+            ---@type HermesSubAgentUpdate
             local data = args.data
             local child_id = data.update.sessionId
             if data.update.capabilities and data.update.capabilities.cancel then
@@ -885,7 +885,7 @@ notifications sourced from the agent.
 *SessionsListed*                Session list received (list_sessions())
 *SessionUpdate*                 Session metadata updated (title, timestamps,
                                  etc)
-*SubagentUpdate*                Agent announces or updates an owned child
+*SubAgentUpdate*                Agent announces or updates an owned child
                                  session (subagent sessions)
 *TerminalAuthentication*        Terminal auth method selected, run it in a
                                  terminal (authenticate())

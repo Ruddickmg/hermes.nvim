@@ -127,7 +127,7 @@ impl Handler {
             SessionUpdate::Notice(_) => Some(Commands::Notice),
             SessionUpdate::CompactionUpdate(_) => Some(Commands::CompactionUpdate),
             SessionUpdate::CompactionSummaryChunk(_) => Some(Commands::CompactionSummaryChunk),
-            SessionUpdate::SubagentUpdate(_) => Some(Commands::SubagentUpdate),
+            SessionUpdate::SubagentUpdate(_) => Some(Commands::SubAgentUpdate),
             SessionUpdate::SessionMessage(_) => Some(Commands::SessionMessage),
             SessionUpdate::SessionMessageChunk(_) => Some(Commands::SessionMessageChunk),
             SessionUpdate::SessionInfoUpdate(_) => Some(Commands::SessionUpdate),
@@ -616,7 +616,7 @@ mod tests {
         let update = SessionUpdate::SubagentUpdate(SubagentUpdate::new(SessionId::from("child")));
         assert_eq!(
             Handler::command_for_update(&update),
-            Some(Commands::SubagentUpdate)
+            Some(Commands::SubAgentUpdate)
         );
     }
 
