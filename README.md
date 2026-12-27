@@ -2953,5 +2953,8 @@ cargo build --release
   - [ ] [Configurable LLM Providers](https://agentclientprotocol.com/rfds/custom-llm-endpoint)
   - [ ] [End-Turn Token Usage](https://agentclientprotocol.com/rfds/end-turn-token-usage)
 
+-- fixes
+- [ ] Remove agoragentic-mcp from the list of acp agents and their default commands
+
 -- nice to haves
 - [ ] research RLM ([example](https://github.com/JaredStewart/coderlm))
