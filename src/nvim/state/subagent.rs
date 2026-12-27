@@ -1,34 +1,33 @@
+use crate::acp::connection::Assistant;
 use agent_client_protocol::v1::schema::{SubagentSessionCapabilities, SubagentUpdate};
 
 /// Client-side record for an Agent-owned child session announced by `subagent_update`.
 ///
-/// The Agent owns the child's lifecycle; this record exists to track the parent
-/// association and the capabilities the Client is allowed to invoke for the child.
+/// The Agent owns the child's lifecycle; this record exists to track the owning
+/// agent, parent session association, and the capabilities the Client is allowed
+/// to invoke for the child.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct SubagentInfo {
+    pub agent: Assistant,
     pub parent_id: String,
     pub capabilities: Option<SubagentSessionCapabilities>,
 }
 
 impl SubagentInfo {
-    pub fn new(parent_id: String) -> Self {
+    pub fn new(agent: Assistant, parent_id: String) -> Self {
         Self {
+            agent,
             parent_id,
             capabilities: None,
         }
     }
 
-    /// Apply a `subagent_update` patch.
-    ///
-    /// Omitted fields leave stored values unchanged, `null` clears them, and a
-    /// concrete value replaces the whole previous value.
     pub fn apply_patch(&mut self, update: &SubagentUpdate) {
         if let Some(capabilities) = update.capabilities.as_opt_ref() {
             self.capabilities = capabilities.cloned();
         }
     }
 
-    /// Whether the Agent currently permits `session/cancel` for this child.
     pub fn can_cancel(&self) -> bool {
         self.capabilities
             .as_ref()
@@ -59,13 +58,13 @@ mod tests {
 
     #[test]
     fn new_info_has_no_capabilities() {
-        let info = SubagentInfo::new("parent".to_string());
+        let info = SubagentInfo::new(Assistant::default(), "parent".to_string());
         assert_eq!(info.capabilities, None);
     }
 
     #[test]
     fn announcement_with_cancel_enables_cancellation() {
-        let mut info = SubagentInfo::new("parent".to_string());
+        let mut info = SubagentInfo::new(Assistant::default(), "parent".to_string());
 
         info.apply_patch(&update_with_capabilities(
             serde_json::json!({ "cancel": {} }),
@@ -76,7 +75,7 @@ mod tests {
 
     #[test]
     fn announcement_without_cancel_disallows_cancellation() {
-        let mut info = SubagentInfo::new("parent".to_string());
+        let mut info = SubagentInfo::new(Assistant::default(), "parent".to_string());
 
         info.apply_patch(&update_with_capabilities(serde_json::json!({})));
 
@@ -85,7 +84,7 @@ mod tests {
 
     #[test]
     fn undefined_capabilities_preserves_existing_grant() {
-        let mut info = SubagentInfo::new("parent".to_string());
+        let mut info = SubagentInfo::new(Assistant::default(), "parent".to_string());
         info.apply_patch(&update_with_capabilities(
             serde_json::json!({ "cancel": {} }),
         ));
@@ -97,7 +96,7 @@ mod tests {
 
     #[test]
     fn null_capabilities_revokes_existing_grant() {
-        let mut info = SubagentInfo::new("parent".to_string());
+        let mut info = SubagentInfo::new(Assistant::default(), "parent".to_string());
         info.apply_patch(&update_with_capabilities(
             serde_json::json!({ "cancel": {} }),
         ));
@@ -109,7 +108,7 @@ mod tests {
 
     #[test]
     fn capabilities_object_replaces_whole_previous_set() {
-        let mut info = SubagentInfo::new("parent".to_string());
+        let mut info = SubagentInfo::new(Assistant::default(), "parent".to_string());
         info.apply_patch(&update_with_capabilities(
             serde_json::json!({ "cancel": {} }),
         ));
@@ -124,7 +123,7 @@ mod tests {
         fn capability_patch_sequence_matches_last_concrete_value(
             patches in prop::collection::vec(0u8..4, 0..20),
         ) {
-            let mut info = SubagentInfo::new("parent".to_string());
+            let mut info = SubagentInfo::new(Assistant::default(), "parent".to_string());
             let mut expected = false;
             for patch in patches {
                 match patch {

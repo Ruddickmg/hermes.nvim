@@ -12,7 +12,7 @@ use agent_client_protocol::{
     v1::schema::{
         AgentCapabilities, CompactionStatus, CompactionSummaryChunk, CompactionUpdate,
         CompleteElicitationNotification, ContentBlock, ContentChunk, ElicitationId,
-        InitializeResponse, LoadSessionResponse, NewSessionResponse, Notice, NoticeSeverity, Plan,
+        InitializeResponse, LoadSessionResponse, NewSessionResponse, Notice, NoticeSeverity,
         PlanEntry, PlanEntryPriority, PlanEntryStatus, PlanRemoved, PlanUpdate, PlanUpdateContent,
         ResumeSessionResponse, SessionCancelCapabilities, SessionCapabilities, SessionConfigKind,
         SessionConfigOption, SessionConfigOptionCategory, SessionConfigSelectOption,
@@ -23,6 +23,7 @@ use agent_client_protocol::{
     },
 };
 use async_lock::Mutex;
+use hermes::acp::connection::Assistant;
 use hermes::acp::handler::{Handler, NvimHandleArgs};
 use hermes::nvim::state::PluginState;
 use pretty_assertions::assert_eq;
@@ -2223,5 +2224,34 @@ fn handler_callback_logs_error_when_cancel_has_no_matching_request() -> nvim_oxi
         "Expected error log when cancelling a request id that is not pending"
     );
 
+    Ok(())
+}
+
+#[nvim_oxi::test]
+fn test_session_notification_subagent_update_records_handler_agent() -> nvim_oxi::Result<()> {
+    let state = Arc::new(Mutex::new(PluginState::default()));
+    let handler = Handler::new(
+        state.clone(),
+        mock_connection_manager(&state),
+        mock_runtime(),
+        Rc::new(MockRequestHandler::new()),
+    )
+    .expect("Handler creation should succeed");
+    let agent = Assistant::from("copilot");
+    let handler = handler.for_agent(agent.clone());
+
+    let update = SubagentUpdate::new("child-1");
+    smol::block_on(handler.session_notification(SessionNotification::new(
+        "parent-1",
+        SessionUpdate::SubagentUpdate(update),
+    )))
+    .expect("Subagent update notification should succeed");
+
+    let state = smol::block_on(state.lock());
+    assert_eq!(
+        state.get_subagent("child-1").map(|info| &info.agent),
+        Some(&agent),
+        "Subagent should be associated with the agent owning the connection"
+    );
     Ok(())
 }

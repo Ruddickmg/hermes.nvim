@@ -1,8 +1,10 @@
 use crate::helpers::{MockRequestHandler, mock_connection_manager, mock_handler, mock_runtime};
+use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
     AuthMethodTerminal, AuthenticateResponse, CloseSessionResponse, DeleteSessionResponse,
-    ForkSessionResponse, ListSessionsResponse, LoadSessionResponse, ResumeSessionResponse,
-    SessionCancelCapabilities, SessionId, SubagentSessionCapabilities, SubagentUpdate,
+    ForkSessionResponse, InitializeResponse, ListSessionsResponse, LoadSessionResponse,
+    ResumeSessionResponse, SessionCancelCapabilities, SessionId, SubagentSessionCapabilities,
+    SubagentUpdate,
 };
 use async_lock::Mutex;
 use hermes::acp::connection::Assistant;
@@ -290,7 +292,7 @@ fn session_loaded_invalidates_subagent_capabilities() -> nvim_oxi::Result<()> {
         .capabilities(SubagentSessionCapabilities::new().cancel(SessionCancelCapabilities::new()));
     {
         let mut locked = smol::block_on(state.lock());
-        locked.upsert_subagent("test-session".to_string(), &update);
+        locked.upsert_subagent(Assistant::default(), "test-session".to_string(), &update);
     }
 
     smol::block_on(
@@ -322,7 +324,7 @@ fn session_resumed_invalidates_subagent_capabilities() -> nvim_oxi::Result<()> {
         .capabilities(SubagentSessionCapabilities::new().cancel(SessionCancelCapabilities::new()));
     {
         let mut locked = smol::block_on(state.lock());
-        locked.upsert_subagent("test-session".to_string(), &update);
+        locked.upsert_subagent(Assistant::default(), "test-session".to_string(), &update);
     }
 
     smol::block_on(
@@ -335,6 +337,44 @@ fn session_resumed_invalidates_subagent_capabilities() -> nvim_oxi::Result<()> {
         locked.can_cancel_subagent("child-1"),
         false,
         "resume should invalidate cached child cancel authorization"
+    );
+    Ok(())
+}
+
+#[nvim_oxi::test]
+fn initialized_only_invalidates_subagents_for_connecting_agent() -> nvim_oxi::Result<()> {
+    let state = Arc::new(Mutex::new(PluginState::default()));
+    let handler = Handler::new(
+        state.clone(),
+        mock_connection_manager(&state),
+        mock_runtime(),
+        Rc::new(MockRequestHandler::new()),
+    )
+    .expect("Handler creation should succeed");
+    let opencode = Assistant::from("opencode");
+    let copilot = Assistant::from("copilot");
+    {
+        let mut locked = smol::block_on(state.lock());
+        locked.upsert_subagent(
+            opencode,
+            "opencode-parent".to_string(),
+            &SubagentUpdate::new(SessionId::from("opencode-child")),
+        );
+        locked.upsert_subagent(
+            copilot.clone(),
+            "copilot-parent".to_string(),
+            &SubagentUpdate::new(SessionId::from("copilot-child")),
+        );
+    }
+
+    smol::block_on(handler.initialized(&copilot, InitializeResponse::new(ProtocolVersion::LATEST)))
+        .map_err(|e| nvim_oxi::api::Error::Other(e.to_string()))?;
+
+    let locked = smol::block_on(state.lock());
+    assert_eq!(
+        locked.subagents.keys().cloned().collect::<Vec<_>>(),
+        vec!["opencode-child".to_string()],
+        "initializing copilot should not invalidate opencode's subagents"
     );
     Ok(())
 }

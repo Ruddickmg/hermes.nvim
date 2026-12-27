@@ -36,7 +36,7 @@ impl Handler {
         info: InitializeResponse,
     ) -> Result<(), Error> {
         self.set_agent_info(agent.clone(), info.clone()).await;
-        self.state.lock().await.clear_subagents();
+        self.state.lock().await.remove_subagents_for_agent(agent);
 
         let value = serde_json::json!({
             "protocolVersion": info.protocol_version.as_u16(),

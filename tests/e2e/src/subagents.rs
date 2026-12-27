@@ -11,7 +11,7 @@ use crate::{
         mock_agent::MockAgent,
         mock_agent_handle::MockAgentHandle,
         mock_config::{MockConfig, generate_session_id},
-        test_helpers::connect_to_mock_agent,
+        test_helpers::{connect_to_mock_agent, connect_to_mock_agent_named},
     },
 };
 use agent_client_protocol::v1::schema::{
@@ -20,7 +20,7 @@ use agent_client_protocol::v1::schema::{
     SessionUpdate, SubagentCapabilities, SubagentSessionCapabilities, SubagentUpdate, TextContent,
 };
 use hermes::{
-    acp::handler::client::HermesNotification,
+    acp::{connection::Assistant, handler::client::HermesNotification},
     api::{ConnectionArgs, CreateSessionArgs, DisconnectArgs, PromptArgs, PromptContent},
     nvim::{autocommands::Commands, hermes},
 };
@@ -95,14 +95,7 @@ impl Harness {
     }
 
     fn prompt(&self) -> Result<(), nvim_oxi::Error> {
-        let prompt =
-            create_func::<PromptArgs, Option<nvim_oxi::String>>(self.dict.clone(), "prompt");
-        let mut content_dict = Dictionary::new();
-        content_dict.insert("type", "text");
-        content_dict.insert("text", "do some work");
-        let content = PromptContent::Single(FromObject::from_object(Object::from(content_dict))?);
-        let _ = prompt.call((self.session_id.to_string(), content))?;
-        Ok(())
+        prompt_session(&self.dict, &self.session_id)
     }
 
     fn cancel(&self, id: &str) -> Result<(), nvim_oxi::Error> {
@@ -393,5 +386,134 @@ fn test_cancel_unknown_id_with_subagents_enabled_does_not_notify_agent()
     harness.finish()?;
 
     assert_eq!(cancelled, Vec::<String>::new());
+    Ok(())
+}
+
+fn prompt_session(dict: &Dictionary, session_id: &SessionId) -> Result<(), nvim_oxi::Error> {
+    let prompt = create_func::<PromptArgs, Option<nvim_oxi::String>>(dict.clone(), "prompt");
+    let mut content_dict = Dictionary::new();
+    content_dict.insert("type", "text");
+    content_dict.insert("text", "do some work");
+    let content = PromptContent::Single(FromObject::from_object(Object::from(content_dict))?);
+    let _ = prompt.call((session_id.to_string(), content))?;
+    Ok(())
+}
+
+/// Initializing a second agent must not discard the first agent's subagents,
+/// and cancelling a child must reach the agent that owns it even when another
+/// agent is current.
+#[nvim_oxi::test]
+fn test_initializing_second_agent_preserves_first_agents_subagents() -> Result<(), nvim_oxi::Error>
+{
+    let wait_subagent = listen::<HermesNotification>(Commands::SubAgentUpdate);
+    let wait_init = listen::<InitializeResponse>(Commands::ConnectionInitialized);
+    let wait_session = listen::<NewSessionResponse>(Commands::SessionCreated);
+    let wait_prompt = listen::<PromptResponse>(Commands::Prompted);
+
+    let agent_a = MockAgent::new();
+    *agent_a.config().lock().unwrap() =
+        MockConfig::new().set_session_notifications(vec![cancel_granting_announcement("child-a")]);
+    let handle_a = MockAgent::start(agent_a).expect("Failed to start mock agent A");
+    let agent_b = MockAgent::new();
+    let handle_b = MockAgent::start(agent_b).expect("Failed to start mock agent B");
+
+    let dict = plugin_dict();
+    let connect: Function<ConnectionArgs, ()> = create_func(dict.clone(), "connect");
+    let disconnect: Function<DisconnectArgs, ()> = create_func(dict.clone(), "disconnect");
+    let create_session: Function<CreateSessionArgs, ()> =
+        create_func(dict.clone(), "create_session");
+    let cancel: Function<String, ()> = create_func(dict.clone(), "cancel");
+
+    connect_to_mock_agent_named(&connect, &handle_a, "mock-agent-a")?;
+    wait_init(Duration::from_secs(TIMEOUT_IN_SECONDS)).map_err(|_| make_err("init A timeout"))?;
+    create_session.call(CreateSessionArgs::Default)?;
+    let session_a = wait_session(Duration::from_secs(TIMEOUT_IN_SECONDS))
+        .map_err(|_| make_err("session A timeout"))?;
+    prompt_session(&dict, &session_a.session_id)?;
+    wait_subagent(Duration::from_secs(TIMEOUT_IN_SECONDS))
+        .map_err(|_| make_err("SubAgentUpdate A did not fire"))?;
+    wait_prompt(Duration::from_secs(TIMEOUT_IN_SECONDS))
+        .map_err(|_| make_err("prompt A timeout"))?;
+
+    connect_to_mock_agent_named(&connect, &handle_b, "mock-agent-b")?;
+    wait_init(Duration::from_secs(TIMEOUT_IN_SECONDS)).map_err(|_| make_err("init B timeout"))?;
+
+    cancel.call("child-a".to_string())?;
+    settle();
+    let cancelled_a = handle_a
+        .config
+        .lock()
+        .unwrap()
+        .cancelled_session_ids
+        .clone();
+    disconnect.call(DisconnectArgs::All)?;
+    handle_a.close();
+    handle_b.close();
+
+    assert_eq!(cancelled_a, vec!["child-a".to_string()]);
+    Ok(())
+}
+
+/// Disconnecting one agent must not clear another agent's subagent capabilities.
+#[nvim_oxi::test]
+fn test_disconnect_one_agent_preserves_other_agents_subagents() -> Result<(), nvim_oxi::Error> {
+    let wait_subagent = listen::<HermesNotification>(Commands::SubAgentUpdate);
+    let wait_init = listen::<InitializeResponse>(Commands::ConnectionInitialized);
+    let wait_session = listen::<NewSessionResponse>(Commands::SessionCreated);
+    let wait_prompt = listen::<PromptResponse>(Commands::Prompted);
+
+    let agent_a = MockAgent::new();
+    *agent_a.config().lock().unwrap() =
+        MockConfig::new().set_session_notifications(vec![cancel_granting_announcement("child-a")]);
+    let handle_a = MockAgent::start(agent_a).expect("Failed to start mock agent A");
+    let agent_b = MockAgent::new();
+    *agent_b.config().lock().unwrap() =
+        MockConfig::new().set_session_notifications(vec![cancel_granting_announcement("child-b")]);
+    let handle_b = MockAgent::start(agent_b).expect("Failed to start mock agent B");
+
+    let dict = plugin_dict();
+    let connect: Function<ConnectionArgs, ()> = create_func(dict.clone(), "connect");
+    let disconnect: Function<DisconnectArgs, ()> = create_func(dict.clone(), "disconnect");
+    let create_session: Function<CreateSessionArgs, ()> =
+        create_func(dict.clone(), "create_session");
+    let cancel: Function<String, ()> = create_func(dict.clone(), "cancel");
+
+    connect_to_mock_agent_named(&connect, &handle_a, "mock-agent-a")?;
+    wait_init(Duration::from_secs(TIMEOUT_IN_SECONDS)).map_err(|_| make_err("init A timeout"))?;
+    create_session.call(CreateSessionArgs::Default)?;
+    let session_a = wait_session(Duration::from_secs(TIMEOUT_IN_SECONDS))
+        .map_err(|_| make_err("session A timeout"))?;
+    prompt_session(&dict, &session_a.session_id)?;
+    wait_subagent(Duration::from_secs(TIMEOUT_IN_SECONDS))
+        .map_err(|_| make_err("SubAgentUpdate A did not fire"))?;
+    wait_prompt(Duration::from_secs(TIMEOUT_IN_SECONDS))
+        .map_err(|_| make_err("prompt A timeout"))?;
+
+    connect_to_mock_agent_named(&connect, &handle_b, "mock-agent-b")?;
+    wait_init(Duration::from_secs(TIMEOUT_IN_SECONDS)).map_err(|_| make_err("init B timeout"))?;
+    create_session.call(CreateSessionArgs::Default)?;
+    let session_b = wait_session(Duration::from_secs(TIMEOUT_IN_SECONDS))
+        .map_err(|_| make_err("session B timeout"))?;
+    prompt_session(&dict, &session_b.session_id)?;
+    wait_subagent(Duration::from_secs(TIMEOUT_IN_SECONDS))
+        .map_err(|_| make_err("SubAgentUpdate B did not fire"))?;
+    wait_prompt(Duration::from_secs(TIMEOUT_IN_SECONDS))
+        .map_err(|_| make_err("prompt B timeout"))?;
+
+    disconnect.call(DisconnectArgs::Single(Assistant::from("mock-agent-a")))?;
+    cancel.call("child-a".to_string())?;
+    cancel.call("child-b".to_string())?;
+    settle();
+    let cancelled_b = handle_b
+        .config
+        .lock()
+        .unwrap()
+        .cancelled_session_ids
+        .clone();
+    disconnect.call(DisconnectArgs::All)?;
+    handle_a.close();
+    handle_b.close();
+
+    assert_eq!(cancelled_b, vec!["child-b".to_string()]);
     Ok(())
 }

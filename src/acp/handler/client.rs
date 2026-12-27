@@ -200,7 +200,7 @@ impl Handler {
             self.state
                 .lock()
                 .await
-                .upsert_subagent(session_id.clone(), update);
+                .upsert_subagent(self.agent.clone(), session_id.clone(), update);
         }
 
         let state = self.state.lock().await;
