@@ -758,7 +758,7 @@ local hermes = require("hermes")
 local Autocommand = hermes.Autocommand
 local session_id = 'session-id-from-create-session-response'
 
--- call signature (session ID or pending request ID)
+-- call signature (session ID, sub-agent session ID, or pending request ID)
 hermes.cancel(session_id)
 
 -- example
@@ -778,7 +778,7 @@ vim.api.nvim_create_autocmd("User", {
 > **Triggers:** [RequestCancelled](#requestcancelled) autocommand upon completion.
 
 > [!NOTE]
-> [RequestCancelled](#requestcancelled) may also be triggered by the agent (agents can cancel requests)
+> [RequestCancelled](#requestcancelled) may also be triggered by the agent (agents can cancel requests). A subagent session ID can also be used when supported by the connected agent.
 
 ### 🎯 Set mode (**Optional**)
 
@@ -2308,6 +2308,49 @@ Below is a list of all autocommands and their associated data (passed to the cal
   ]
 }</code></pre></td>
     </tr>
+    <tr id="sessionmessage">
+      <td><code>SessionMessage</code></td>
+      <td>A complete message upsert within a session transcript (subagent sessions)</td>
+      <td>🤖 Agent</td>
+      <td><pre><code class="language-json">{
+  "sessionId": "string",
+  "promptId": "uuid string",
+  "update": {
+    "sessionUpdate": "session_message",
+    "messageId": "string",
+    "senderSessionId": "string (optional)",
+    "recipientSessionId": "string (optional)",
+    "senderMessageId": "string (optional)",
+    "recipientMessageId": "string (optional)",
+    "content": [
+      {
+        "type": "text | image | audio | resource | resource_link",
+        "text": "string (text)",
+        ...
+      }
+    ],
+    "_meta": "object (optional)"
+  }
+}</code></pre></td>
+    </tr>
+    <tr id="sessionmessagechunk">
+      <td><code>SessionMessageChunk</code></td>
+      <td>A streamed content block appended to a message (subagent sessions)</td>
+      <td>🤖 Agent</td>
+      <td><pre><code class="language-json">{
+  "sessionId": "string",
+  "promptId": "uuid string",
+  "update": {
+    "sessionUpdate": "session_message_chunk",
+    "messageId": "string",
+    "content": {
+      "type": "text | image | audio | resource | resource_link",
+      "text": "string (text)",
+      ...
+    }
+  }
+}</code></pre></td>
+    </tr>
     <tr id="sessionmodelupdated">
       <td><code>SessionModelUpdated</code></td>
       <td>Session model updated</td>
@@ -2384,6 +2427,32 @@ Below is a list of all autocommands and their associated data (passed to the cal
     "sessionUpdate": "session_info_update",
     "title": "string (optional)",
     "updatedAt": "string (optional)"
+  }
+}</code></pre></td>
+    </tr>
+    <tr id="subagentupdate">
+      <td><code>SubAgentUpdate</code></td>
+      <td>Agent announces or updates an owned child session (subagent sessions)</td>
+      <td>🤖 Agent</td>
+      <td><pre><code class="language-json">{
+  "sessionId": "string",
+  "promptId": "uuid string",
+  "update": {
+    "sessionUpdate": "subagent_update",
+    "sessionId": "string (child session ID)",
+    "title": "string (optional, omitted = unchanged, null = cleared)",
+    "description": "string (optional, omitted = unchanged, null = cleared)",
+    "capabilities": {
+      "cancel": {}
+    },
+    "state": {
+      "state": "running | requires_action | idle | unknown",
+      "stopReason": "string (optional)",
+      "error": { "code": "number", "message": "string" }
+    },
+    "cwd": "string (optional)",
+    "additionalDirectories": ["string (optional)"],
+    "_meta": "object (optional)"
   }
 }</code></pre></td>
     </tr>
@@ -2872,7 +2941,6 @@ cargo build --release
 ## 📋 TODO:
 
 -- functionality
-- [ ] [Subagent Sessions](https://agentclientprotocol.com/rfds/subagents)
 - [ ] [speed-config-category](https://agentclientprotocol.com/rfds/speed-config-category)
 - [ ] [Agent Authentication State Query](https://agentclientprotocol.com/rfds/get-auth-state)
 - [ ] [session-set-title](https://agentclientprotocol.com/rfds/session-set-title)
@@ -2884,6 +2952,9 @@ cargo build --release
   - [ ] [Represent deleted files in diff](https://agentclientprotocol.com/rfds/diff-delete)
   - [ ] [Configurable LLM Providers](https://agentclientprotocol.com/rfds/custom-llm-endpoint)
   - [ ] [End-Turn Token Usage](https://agentclientprotocol.com/rfds/end-turn-token-usage)
+
+-- fixes
+- [ ] Remove agoragentic-mcp from the list of acp agents and their default commands
 
 -- nice to haves
 - [ ] research RLM ([example](https://github.com/JaredStewart/coderlm))

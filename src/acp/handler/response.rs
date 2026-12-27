@@ -36,6 +36,7 @@ impl Handler {
         info: InitializeResponse,
     ) -> Result<(), Error> {
         self.set_agent_info(agent.clone(), info.clone()).await;
+        self.state.lock().await.remove_subagents_for_agent(agent);
 
         let value = serde_json::json!({
             "protocolVersion": info.protocol_version.as_u16(),
@@ -305,10 +306,12 @@ impl Handler {
     ) -> Result<(), Error> {
         let details = response.clone();
         let mut state = self.state.lock().await;
-        let session = NewSessionResponse::new(session_id)
+        let session = NewSessionResponse::new(session_id.clone())
             .modes(details.modes)
             .config_options(details.config_options);
         state.set_session_info(&session);
+        // Historical pre-response subagent updates must not authorize cancellation.
+        state.remove_subagent_subtree(&session_id);
         drop(state);
         self.execute_autocommand(Commands::SessionLoaded, response)
             .await
@@ -339,10 +342,12 @@ impl Handler {
     ) -> Result<(), Error> {
         let details = response.clone();
         let mut state = self.state.lock().await;
-        let session = NewSessionResponse::new(session_id)
+        let session = NewSessionResponse::new(session_id.clone())
             .modes(details.modes)
             .config_options(details.config_options);
         state.set_session_info(&session);
+        // Historical pre-response subagent updates must not authorize cancellation.
+        state.remove_subagent_subtree(&session_id);
         drop(state);
         self.execute_autocommand(Commands::SessionResumed, response)
             .await
@@ -363,6 +368,7 @@ impl Handler {
         let mut state = self.state.lock().await;
         state.session_info.remove(&session_id);
         state.prompt.remove(&session_id);
+        state.remove_subagent_subtree(&session_id);
         drop(state);
         Ok(())
     }
@@ -382,6 +388,7 @@ impl Handler {
         let mut state = self.state.lock().await;
         state.session_info.remove(&session_id);
         state.prompt.remove(&session_id);
+        state.remove_subagent_subtree(&session_id);
         drop(state);
         Ok(())
     }

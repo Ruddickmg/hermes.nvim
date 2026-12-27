@@ -25,6 +25,7 @@ pub mod prompt;
 pub mod response;
 pub mod session;
 pub mod setup;
+pub mod subagents;
 pub mod terminal;
 pub mod thought_level;
 pub mod thought_levels;

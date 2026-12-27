@@ -11,9 +11,10 @@ use agent_client_protocol::v1::schema::{
     PromptCapabilities, ReadTextFileRequest, ReleaseTerminalRequest, RequestPermissionRequest,
     ResumeSessionResponse, SessionAdditionalDirectoriesCapabilities, SessionCapabilities,
     SessionCloseCapabilities, SessionDeleteCapabilities, SessionForkCapabilities, SessionId,
-    SessionInfo, SessionListCapabilities, SessionResumeCapabilities, SetSessionConfigOptionRequest,
-    SetSessionConfigOptionResponse, SetSessionModeResponse, TerminalOutputRequest, ToolCallId,
-    ToolCallUpdate, ToolCallUpdateFields, WaitForTerminalExitRequest, WriteTextFileRequest,
+    SessionInfo, SessionListCapabilities, SessionNotification, SessionResumeCapabilities,
+    SetSessionConfigOptionRequest, SetSessionConfigOptionResponse, SetSessionModeResponse,
+    TerminalOutputRequest, ToolCallId, ToolCallUpdate, ToolCallUpdateFields,
+    WaitForTerminalExitRequest, WriteTextFileRequest,
 };
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -69,6 +70,10 @@ pub struct MockConfig {
     pub compaction_summary_chunk: Option<CompactionSummaryChunk>,
     /// Notice notification to send during prompt (None = skip)
     pub notice: Option<Notice>,
+    /// Extra session notifications to send during prompt (subagents, messages, chunks)
+    pub session_notifications: Vec<SessionNotification>,
+    /// Session IDs received via `session/cancel` notifications
+    pub cancelled_session_ids: Vec<String>,
     /// Close session response to return when a CloseSessionRequest is received
     pub close_session_response: Option<CloseSessionResponse>,
     /// Delete session response to return when a DeleteSessionRequest is received
@@ -138,6 +143,8 @@ impl Default for MockConfig {
             compaction_update: None,
             compaction_summary_chunk: None,
             notice: None,
+            session_notifications: Vec::new(),
+            cancelled_session_ids: Vec::new(),
             close_session_response: None,
             delete_session_response: None,
             last_read_file_request_id: None,
@@ -309,6 +316,12 @@ impl MockConfig {
     /// Set a notice notification to send during prompt
     pub fn set_notice(mut self, notice: Notice) -> Self {
         self.notice = Some(notice);
+        self
+    }
+
+    /// Set extra session notifications to send during prompt
+    pub fn set_session_notifications(mut self, notifications: Vec<SessionNotification>) -> Self {
+        self.session_notifications = notifications;
         self
     }
 

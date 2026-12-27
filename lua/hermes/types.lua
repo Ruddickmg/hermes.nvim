@@ -396,6 +396,29 @@
 ---@class HermesCompactionSummaryChunk: HermesSessionNotification
 ---@field update { sessionUpdate: "compaction_summary_chunk", compactionId: string, content: HermesTextChunk|HermesImageChunk|HermesAudioChunk|HermesResourceChunk|HermesResourceLinkChunk }
 
+---@class HermesSessionCancelCapabilities
+---@field _meta? table
+
+---@class HermesSubagentSessionCapabilities
+---@field cancel? HermesSessionCancelCapabilities
+---@field _meta? table
+
+---@alias HermesSubagentState "running"|"requires_action"|"idle"|"unknown"|string
+
+---@class HermesSubagentStateSnapshot
+---@field state HermesSubagentState
+---@field stopReason? "end_turn"|"max_tokens"|"max_tokens_with_context_window"|"stop_sequence"|"cancelled"|"error"|"refusal"|string
+---@field error? { code: number, message: string, data?: any }
+
+---@class HermesSubAgentUpdate: HermesSessionNotification
+---@field update { sessionUpdate: "subagent_update", sessionId: string, title?: string, description?: string, capabilities?: HermesSubagentSessionCapabilities, state?: HermesSubagentStateSnapshot, cwd?: string, additionalDirectories?: string[], _meta?: table }
+
+---@class HermesSessionMessage: HermesSessionNotification
+---@field update { sessionUpdate: "session_message", messageId: string, senderSessionId?: string, recipientSessionId?: string, senderMessageId?: string, recipientMessageId?: string, content?: (HermesTextChunk|HermesImageChunk|HermesAudioChunk|HermesResourceChunk|HermesResourceLinkChunk)[], _meta?: table }
+
+---@class HermesSessionMessageChunk: HermesSessionNotification
+---@field update { sessionUpdate: "session_message_chunk", messageId: string, content: HermesTextChunk|HermesImageChunk|HermesAudioChunk|HermesResourceChunk|HermesResourceLinkChunk }
+
 ---@alias HermesToolCallKind "Read"|"Edit"|"Delete"|"Move"|"Search"|"Execute"|"Think"|"Fetch"|"SwitchMode"|"Other"
 
 ---@class HermesToolCallContentBlock
@@ -412,7 +435,12 @@
 ---@field type "terminal"
 ---@field terminalId string
 
----@alias HermesToolCallContent HermesToolCallContentBlock|HermesToolCallDiff|HermesToolCallTerminalRef
+---@class HermesToolCallSessionRef
+---@field type "session"
+---@field sessionId string
+---@field _meta? table
+
+---@alias HermesToolCallContent HermesToolCallContentBlock|HermesToolCallDiff|HermesToolCallTerminalRef|HermesToolCallSessionRef
 
 ---@class HermesToolCallLocation
 ---@field path string
@@ -809,10 +837,13 @@ local Autocommand = {
 	SessionDeleted = "SessionDeleted",
 	SessionForked = "SessionForked",
 	SessionLoaded = "SessionLoaded",
+	SessionMessage = "SessionMessage",
+	SessionMessageChunk = "SessionMessageChunk",
 	SessionModelUpdated = "SessionModelUpdated",
 	SessionResumed = "SessionResumed",
 	SessionsListed = "SessionsListed",
 	SessionUpdate = "SessionUpdate",
+	SubAgentUpdate = "SubAgentUpdate",
 	TerminalAuthentication = "TerminalAuthentication",
 	TerminalCreate = "TerminalCreate",
 	TerminalExit = "TerminalExit",

@@ -51,6 +51,9 @@ pub enum Commands {
     Notice,
     CompactionUpdate,
     CompactionSummaryChunk,
+    SubAgentUpdate,
+    SessionMessage,
+    SessionMessageChunk,
 
     // User message commands (format: User{ContentType}Message)
     UserResourceMessage,
@@ -132,6 +135,9 @@ impl TryFrom<&str> for Commands {
             "Notice" => Ok(Commands::Notice),
             "CompactionUpdate" => Ok(Commands::CompactionUpdate),
             "CompactionSummaryChunk" => Ok(Commands::CompactionSummaryChunk),
+            "SubAgentUpdate" => Ok(Commands::SubAgentUpdate),
+            "SessionMessage" => Ok(Commands::SessionMessage),
+            "SessionMessageChunk" => Ok(Commands::SessionMessageChunk),
 
             // User message commands
             "UserResourceMessage" => Ok(Commands::UserResourceMessage),
@@ -784,6 +790,48 @@ mod tests {
         assert_eq!(
             Commands::try_from("ModelConfigurationUpdated").unwrap(),
             Commands::ModelConfigurationUpdated
+        );
+    }
+
+    #[test]
+    fn test_commands_sub_agent_update() {
+        assert_eq!(
+            Commands::try_from("SubAgentUpdate").unwrap(),
+            Commands::SubAgentUpdate
+        );
+    }
+
+    #[test]
+    fn test_commands_session_message() {
+        assert_eq!(
+            Commands::try_from("SessionMessage").unwrap(),
+            Commands::SessionMessage
+        );
+    }
+
+    #[test]
+    fn test_commands_session_message_chunk() {
+        assert_eq!(
+            Commands::try_from("SessionMessageChunk").unwrap(),
+            Commands::SessionMessageChunk
+        );
+    }
+
+    #[test]
+    fn test_commands_sub_agent_display_roundtrip() {
+        assert_eq!(Commands::SubAgentUpdate.to_string(), "SubAgentUpdate");
+    }
+
+    #[test]
+    fn test_commands_session_message_display_roundtrip() {
+        assert_eq!(Commands::SessionMessage.to_string(), "SessionMessage");
+    }
+
+    #[test]
+    fn test_commands_session_message_chunk_display_roundtrip() {
+        assert_eq!(
+            Commands::SessionMessageChunk.to_string(),
+            "SessionMessageChunk"
         );
     }
 }
