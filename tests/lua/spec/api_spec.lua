@@ -678,6 +678,29 @@ describe("Hermes API Endpoints (E2E)", function()
 			assert.is_true(ok, "set_thought_level() should not crash: " .. tostring(err))
 		end)
 
+		it("speeds endpoint callable with opencode", function()
+			local hermes = setup_endpoint_test("opencode")
+
+			local ready = wait_for_ready(hermes, 30000)
+			if not ready then
+				error("Binary should be in READY state")
+			end
+
+			assert.is_nil(hermes.speeds("test-session-id"))
+		end)
+
+		it("set_speed endpoint callable with opencode", function()
+			local hermes = setup_endpoint_test("opencode")
+
+			local ready = wait_for_ready(hermes, 30000)
+			if not ready then
+				error("Binary should be in READY state")
+			end
+
+			local ok, err = pcall(hermes.set_speed, "test-session-id", true)
+			assert.is_true(ok, "set_speed() should not crash: " .. tostring(err))
+		end)
+
 		it("model_configurations endpoint callable with opencode", function()
 			local hermes = setup_endpoint_test("opencode")
 

@@ -140,38 +140,44 @@ impl Handler {
         session_id: &str,
         response: SetSessionConfigOptionResponse,
     ) -> Result<(), Error> {
-        let model_config_options = response.config_options.clone();
-        let model_config_ref = &model_config_options;
+        let config_options = response.config_options.clone();
+        let model_config_ref = &config_options;
 
-        let futures = response
-            .config_options
+        let futures = config_options
             .iter()
-            .filter_map(|option| {
-                let category = option.category.clone()?;
-                let SessionConfigKind::Select(select) = &option.kind else {
-                    return None;
-                };
-                Some((category, select.current_value.0.to_string()))
-            })
-            .map(async move |(category, current_value)| match category {
+            .filter_map(|option| option.category.clone().map(|category| (category, option)))
+            .map(async move |(category, option)| match category {
                 SessionConfigOptionCategory::Mode => {
+                    let SessionConfigKind::Select(select) = &option.kind else {
+                        return Ok(());
+                    };
                     self.session_mode_set(
                         session_id,
-                        &current_value,
+                        &select.current_value.0,
                         SetSessionModeResponse::default(),
                     )
                     .await
                 }
                 SessionConfigOptionCategory::Model => {
-                    self.session_model_set(session_id, &current_value).await
+                    let SessionConfigKind::Select(select) = &option.kind else {
+                        return Ok(());
+                    };
+                    self.session_model_set(session_id, &select.current_value.0)
+                        .await
                 }
                 SessionConfigOptionCategory::ThoughtLevel => {
-                    self.session_thought_level_set(session_id, &current_value)
+                    let SessionConfigKind::Select(select) = &option.kind else {
+                        return Ok(());
+                    };
+                    self.session_thought_level_set(session_id, &select.current_value.0)
                         .await
                 }
                 SessionConfigOptionCategory::ModelConfig => {
                     self.session_model_config_set(session_id, model_config_ref)
                         .await
+                }
+                SessionConfigOptionCategory::Speed => {
+                    self.session_speed_set(session_id, option).await
                 }
                 _ => Ok(()),
             })
@@ -296,6 +302,24 @@ impl Handler {
             drop(state);
             Err(Error::SessionNotFound(session_id.to_string()))
         }
+    }
+
+    pub async fn session_speed_set(
+        &self,
+        session_id: &str,
+        option: &SessionConfigOption,
+    ) -> Result<(), Error> {
+        let exists = self
+            .state
+            .lock()
+            .await
+            .session_info
+            .contains_key(session_id);
+        if !exists {
+            return Err(Error::SessionNotFound(session_id.to_string()));
+        }
+        self.execute_autocommand(Commands::SpeedUpdated, option.clone())
+            .await
     }
 
     #[instrument(level = "trace", skip(self))]

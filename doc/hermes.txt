@@ -409,6 +409,8 @@ Autocommands triggered: ~
 *hermes.configure_model()*                  Configure model option
 *hermes.set_thought_level()*                Set thought level
 *hermes.thought_levels()*                   List thought levels
+*hermes.set_speed()*                        Set session speed (boolean or value ID)
+*hermes.speeds()*                           List speed config options
 *hermes.config_options()*                   List all configuration options
 *hermes.set_config_option()*                Set any configuration option
 
@@ -452,6 +454,12 @@ returning it. configure_model() takes a session ID and a table with `id` and
 `value` keys. model_configurations() fires an autocommand with an array of
 model configuration options.
 
+set_speed() takes a session ID and a boolean (`true` = faster) or a string
+speed value ID, resolving the agent's `speed` option automatically. speeds()
+fires the Speeds autocommand with an array of ConfigOption payloads tagged
+`category = "speed"`; set_speed() fires the SpeedUpdated autocommand with the
+updated ConfigOption.
+
 config_options() takes a session ID and fires an autocommand with the
 configuration options for that session.
 
@@ -472,12 +480,16 @@ Example: >
     -- Toggle a boolean option
     require("hermes").set_config_option(session_id,
         { id = "brave_mode", value = true })
+
+    -- Set speed (boolean fast-mode toggle or select speed value ID)
+    require("hermes").set_speed(session_id, true)
+    require("hermes").set_speed(session_id, "ultrafast")
 <
 
 Autocommands triggered: ~
     ModeUpdated, Modes, SessionModelUpdated, Models, ModelConfigurations,
     ModelConfigurationUpdated, ThoughtLevelUpdated, ThoughtLevels,
-    ConfigOptions, ConfigurationUpdated
+    SpeedUpdated, Speeds, ConfigOptions, ConfigurationUpdated
 
 -------------------------------------------------------------------------------
 4.10 RESPONDING TO REQUESTS                         *hermes-respond*
@@ -885,6 +897,9 @@ notifications sourced from the agent.
 *SessionsListed*                Session list received (list_sessions())
 *SessionUpdate*                 Session metadata updated (title, timestamps,
                                  etc)
+*Speeds*                        Available speed config options retrieved
+                                 (speeds())
+*SpeedUpdated*                  Session speed updated (set_speed())
 *SubAgentUpdate*                Agent announces or updates an owned child
                                  session (subagent sessions)
 *TerminalAuthentication*        Terminal auth method selected, run it in a

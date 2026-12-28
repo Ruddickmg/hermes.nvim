@@ -569,6 +569,15 @@ function M.set_thought_level(session_id, level)
 	end)
 end
 
+---Set the speed for a session (boolean fast mode or speed value ID)
+---@param session_id string Session ID
+---@param speed boolean|string `true` for faster boolean speed, or a select speed value ID
+function M.set_speed(session_id, speed)
+	execute_async(function()
+		load_native_sync().set_speed(session_id, speed)
+	end)
+end
+
 ---Get available modes for a session
 ---@param session_id string Session ID
 function M.modes(session_id)
@@ -590,6 +599,14 @@ end
 function M.thought_levels(session_id)
 	return execute_async(function()
 		return load_native_sync().thought_levels(session_id)
+	end)
+end
+
+---Get available speed options for a session
+---@param session_id string Session ID
+function M.speeds(session_id)
+	return execute_async(function()
+		return load_native_sync().speeds(session_id)
 	end)
 end
 

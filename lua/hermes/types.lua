@@ -221,7 +221,7 @@
 ---@field id string Config option ID
 ---@field name string Human-readable name
 ---@field description? string Optional description
----@field category? string Option category (e.g. "mode", "model", "thought_level", "model_config")
+---@field category? string Option category (e.g. "mode", "model", "thought_level", "model_config", "speed")
 ---@field type "select"|"boolean" Option kind
 ---@field options? (SelectionOption|HermesConfigSelectGroup)[] Available values (select options only; entries are either options or groups)
 ---@field currentValue string|boolean Current value (value ID for select options, boolean for boolean options)
@@ -676,6 +676,8 @@
 ---@alias HermesModeUpdated ModeOption
 ---@alias HermesSessionModelUpdated ModelOption
 ---@alias HermesThoughtLevelUpdated ThoughtLevelOption
+---@alias HermesSpeeds ConfigOption[]
+---@alias HermesSpeedUpdated ConfigOption
 -- luacov: enable
 
 -- ============================================================================
@@ -843,6 +845,8 @@ local Autocommand = {
 	SessionResumed = "SessionResumed",
 	SessionsListed = "SessionsListed",
 	SessionUpdate = "SessionUpdate",
+	Speeds = "Speeds",
+	SpeedUpdated = "SpeedUpdated",
 	SubAgentUpdate = "SubAgentUpdate",
 	TerminalAuthentication = "TerminalAuthentication",
 	TerminalCreate = "TerminalCreate",

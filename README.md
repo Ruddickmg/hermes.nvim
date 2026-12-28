@@ -998,6 +998,59 @@ vim.api.nvim_create_autocmd("User", {
 > - `options` (array): Available thought level options
 > - `current` (object): The currently selected thought level
 
+### ⚡ Set speed (**Optional**)
+
+Set the speed for a session. Pass `true` for a boolean fast-mode toggle (`true` = faster), or a value ID string for a speed selector (e.g. `"ultrafast"`). Hermes resolves the agent's `speed` option automatically.
+
+```lua
+local hermes = require("hermes")
+local Autocommand = hermes.Autocommand
+
+-- call signature
+hermes.set_speed(session_id, true)
+hermes.set_speed(session_id, "ultrafast")
+
+-- example
+vim.api.nvim_create_autocmd("User", {
+  group = "hermes",
+  pattern = Autocommand.SpeedUpdated,
+  callback = function(args)
+    ---@type HermesSpeedUpdated
+    local data = args.data
+    print("Speed changed to: " .. tostring(data.currentValue))
+  end,
+})
+```
+
+> **Triggers:** [SpeedUpdated](#speedupdated) autocommand upon completion.
+
+### ⚡ Speeds
+
+Get the speed config options advertised by the agent (boolean fast-mode toggle and/or speed selector).
+
+```lua
+local hermes = require("hermes")
+local Autocommand = hermes.Autocommand
+
+-- call signature
+hermes.speeds(session_id)
+
+-- example
+vim.api.nvim_create_autocmd("User", {
+  group = "hermes",
+  pattern = Autocommand.Speeds,
+  callback = function(args)
+    ---@type HermesSpeeds
+    local options = args.data
+    for _, option in ipairs(options) do
+      print(option.name .. " (" .. option.type .. ") = " .. tostring(option.currentValue))
+    end
+  end,
+})
+```
+
+> **Triggers:** [Speeds](#speeds) autocommand with an array of `ConfigOption` payloads tagged `category = "speed"`.
+
 ### ⚙️ Config options
 
 Get all configuration options available for a session.
@@ -2558,6 +2611,48 @@ Below is a list of all autocommands and their associated data (passed to the cal
   "group": "string (optional)"
 }</code></pre></td>
     </tr>
+    <tr id="speeds">
+      <td><code>Speeds</code></td>
+      <td>Available speed config options retrieved</td>
+      <td>⚡ <a href="#-speeds">speeds()</a></td>
+      <td><pre><code class="language-json">[
+  {
+    "id": "string",
+    "name": "string",
+    "description": "string (optional)",
+    "category": "speed",
+    "type": "boolean",
+    "currentValue": true
+  },
+  {
+    "id": "string",
+    "name": "string",
+    "description": "string (optional)",
+    "category": "speed",
+    "type": "select",
+    "currentValue": "string",
+    "options": [
+      { "value": "string", "name": "string", "description": "string (optional)" }
+    ]
+  }
+]</code></pre></td>
+    </tr>
+    <tr id="speedupdated">
+      <td><code>SpeedUpdated</code></td>
+      <td>Session speed updated</td>
+      <td>⚡ <a href="#-set-speed-optional">set_speed()</a></td>
+      <td><pre><code class="language-json">{
+  "id": "string",
+  "name": "string",
+  "description": "string (optional)",
+  "category": "speed",
+  "type": "boolean | select",
+  "currentValue": true | "string",
+  "options": [
+    { "value": "string", "name": "string", "description": "string (optional)" }
+  ]
+}</code></pre></td>
+    </tr>
     <tr>
       <td><code>ToolCall</code></td>
       <td>Agent makes a tool call</td>
@@ -2941,7 +3036,7 @@ cargo build --release
 ## 📋 TODO:
 
 -- functionality
-- [ ] [speed-config-category](https://agentclientprotocol.com/rfds/speed-config-category)
+- [x] [speed-config-category](https://agentclientprotocol.com/rfds/speed-config-category)
 - [ ] [Agent Authentication State Query](https://agentclientprotocol.com/rfds/get-auth-state)
 - [ ] [session-set-title](https://agentclientprotocol.com/rfds/session-set-title)
 - [ ] [session-options](https://agentclientprotocol.com/rfds/session-options)
