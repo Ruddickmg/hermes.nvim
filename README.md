@@ -1049,7 +1049,7 @@ vim.api.nvim_create_autocmd("User", {
 })
 ```
 
-> **Triggers:** [Speeds](#speeds) autocommand with an array of `ConfigOption` payloads tagged `category = "speed"`.
+> **Triggers:** [Speeds](#speeds) autocommand with an array of options for speed selection.
 
 ### ⚙️ Config options
 
