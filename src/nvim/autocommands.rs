@@ -47,6 +47,7 @@ pub enum Commands {
     SessionDeleted,
     SessionModelUpdated,
     ThoughtLevelUpdated,
+    SpeedUpdated,
     UsageUpdate,
     Notice,
     CompactionUpdate,
@@ -76,6 +77,7 @@ pub enum Commands {
     // Configuration options
     Models,
     Modes,
+    Speeds,
     ThoughtLevels,
     ConfigOptions,
 
@@ -131,6 +133,7 @@ impl TryFrom<&str> for Commands {
             "SessionDeleted" => Ok(Commands::SessionDeleted),
             "SessionModelUpdated" => Ok(Commands::SessionModelUpdated),
             "ThoughtLevelUpdated" => Ok(Commands::ThoughtLevelUpdated),
+            "SpeedUpdated" => Ok(Commands::SpeedUpdated),
             "UsageUpdate" => Ok(Commands::UsageUpdate),
             "Notice" => Ok(Commands::Notice),
             "CompactionUpdate" => Ok(Commands::CompactionUpdate),
@@ -160,6 +163,7 @@ impl TryFrom<&str> for Commands {
             // Configuration options
             "Models" => Ok(Commands::Models),
             "Modes" => Ok(Commands::Modes),
+            "Speeds" => Ok(Commands::Speeds),
             "ThoughtLevels" => Ok(Commands::ThoughtLevels),
             "ConfigOptions" => Ok(Commands::ConfigOptions),
 
@@ -553,6 +557,19 @@ mod tests {
     }
 
     #[test]
+    fn test_commands_speed_updated() {
+        assert_eq!(
+            Commands::try_from("SpeedUpdated").unwrap(),
+            Commands::SpeedUpdated
+        );
+    }
+
+    #[test]
+    fn test_commands_speed_updated_display() {
+        assert_eq!(format!("{}", Commands::SpeedUpdated), "SpeedUpdated");
+    }
+
+    #[test]
     fn test_commands_session_deleted() {
         assert_eq!(
             Commands::try_from("SessionDeleted").unwrap(),
@@ -751,6 +768,16 @@ mod tests {
             Commands::try_from("ThoughtLevels").unwrap(),
             Commands::ThoughtLevels
         );
+    }
+
+    #[test]
+    fn test_commands_speeds() {
+        assert_eq!(Commands::try_from("Speeds").unwrap(), Commands::Speeds);
+    }
+
+    #[test]
+    fn test_commands_speeds_display() {
+        assert_eq!(format!("{}", Commands::Speeds), "Speeds");
     }
 
     #[test]

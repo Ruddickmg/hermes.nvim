@@ -1,6 +1,6 @@
 use agent_client_protocol::v1::schema::{
     NewSessionResponse, SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory,
-    SessionConfigSelectOptions,
+    SessionConfigOptionValue, SessionConfigSelectOptions,
 };
 use serde::{Deserialize, Serialize};
 
@@ -160,6 +160,43 @@ impl SessionDetails {
     /// notifications, so a wholesale replacement is always correct.
     pub fn replace_config_options(&mut self, options: Vec<SessionConfigOption>) {
         self.config_options = options;
+    }
+
+    /// Config options tagged with the `speed` category (boolean or select).
+    pub fn speed_options(&self) -> Vec<&SessionConfigOption> {
+        self.config_options
+            .iter()
+            .filter(|opt| opt.category.as_ref() == Some(&SessionConfigOptionCategory::Speed))
+            .collect()
+    }
+
+    /// Resolve the `speed` option that accepts `value`.
+    ///
+    /// Boolean values match a boolean speed option; string value IDs match a
+    /// select speed option offering that ID (grouped or ungrouped).
+    pub fn find_speed_option<'a>(
+        &'a self,
+        value: &SessionConfigOptionValue,
+    ) -> Option<&'a SessionConfigOption> {
+        self.speed_options().into_iter().find(|opt| match value {
+            SessionConfigOptionValue::Boolean { .. } => {
+                matches!(opt.kind, SessionConfigKind::Boolean(_))
+            }
+            SessionConfigOptionValue::ValueId { value: id } => match &opt.kind {
+                SessionConfigKind::Select(select) => match &select.options {
+                    SessionConfigSelectOptions::Ungrouped(options) => {
+                        options.iter().any(|o| o.value == *id)
+                    }
+                    SessionConfigSelectOptions::Grouped(groups) => groups
+                        .iter()
+                        .flat_map(|group| group.options.iter())
+                        .any(|o| o.value == *id),
+                    _ => false,
+                },
+                _ => false,
+            },
+            _ => false,
+        })
     }
 
     fn parse_option_selection(opt: &SessionConfigOption) -> Option<(Vec<HermesOption>, String)> {
@@ -336,8 +373,9 @@ impl SessionDetails {
 mod tests {
     use super::*;
     use agent_client_protocol::v1::schema::{
-        NewSessionResponse, SessionConfigOption, SessionConfigOptionCategory,
-        SessionConfigSelectGroup, SessionConfigSelectOption, SessionMode, SessionModeState,
+        NewSessionResponse, SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory,
+        SessionConfigOptionValue, SessionConfigSelect, SessionConfigSelectGroup,
+        SessionConfigSelectOption, SessionMode, SessionModeState,
     };
     use pretty_assertions::assert_eq;
 
@@ -1101,5 +1139,155 @@ mod tests {
 
         assert_eq!(details.model_configs.len(), 1);
         assert_eq!(details.model_configs[0].id, "mc-1");
+    }
+
+    fn boolean_speed_option() -> SessionConfigOption {
+        SessionConfigOption::boolean("fast", "Fast mode", false)
+            .category(SessionConfigOptionCategory::Speed)
+    }
+
+    fn select_speed_option() -> SessionConfigOption {
+        SessionConfigOption::select(
+            "speed",
+            "Speed",
+            "standard",
+            vec![
+                SessionConfigSelectOption::new("standard", "Standard"),
+                SessionConfigSelectOption::new("fast", "Fast"),
+                SessionConfigSelectOption::new("ultrafast", "Ultrafast"),
+            ],
+        )
+        .category(SessionConfigOptionCategory::Speed)
+    }
+
+    #[test]
+    fn speed_options_returns_all_speed_category_options() {
+        let session = NewSessionResponse::new("test-session")
+            .config_options(vec![boolean_speed_option(), select_speed_option()]);
+        let details = SessionDetails::new(&session);
+
+        let ids: Vec<&str> = details
+            .speed_options()
+            .into_iter()
+            .map(|opt| opt.id.0.as_ref())
+            .collect();
+
+        assert_eq!(ids, vec!["fast", "speed"]);
+    }
+
+    #[test]
+    fn speed_options_ignores_model_config_fast_mode_options() {
+        let model_config = SessionConfigOption::boolean("fast_mode", "Fast mode", false)
+            .category(SessionConfigOptionCategory::ModelConfig);
+        let session = NewSessionResponse::new("test-session")
+            .config_options(vec![boolean_speed_option(), model_config]);
+        let details = SessionDetails::new(&session);
+
+        let ids: Vec<&str> = details
+            .speed_options()
+            .into_iter()
+            .map(|opt| opt.id.0.as_ref())
+            .collect();
+
+        assert_eq!(ids, vec!["fast"]);
+    }
+
+    #[test]
+    fn speed_options_reflect_replaced_config_options() {
+        let session =
+            NewSessionResponse::new("test-session").config_options(vec![boolean_speed_option()]);
+        let mut details = SessionDetails::new(&session);
+
+        details.replace_config_options(vec![select_speed_option()]);
+
+        let ids: Vec<&str> = details
+            .speed_options()
+            .into_iter()
+            .map(|opt| opt.id.0.as_ref())
+            .collect();
+        assert_eq!(ids, vec!["speed"]);
+    }
+
+    #[test]
+    fn find_speed_option_matches_boolean_value_to_boolean_option() {
+        let session = NewSessionResponse::new("test-session")
+            .config_options(vec![select_speed_option(), boolean_speed_option()]);
+        let details = SessionDetails::new(&session);
+
+        let option = details.find_speed_option(&SessionConfigOptionValue::boolean(true));
+
+        assert_eq!(option.map(|opt| opt.id.0.as_ref()), Some("fast"));
+    }
+
+    #[test]
+    fn find_speed_option_matches_value_id_to_select_option() {
+        let session = NewSessionResponse::new("test-session")
+            .config_options(vec![boolean_speed_option(), select_speed_option()]);
+        let details = SessionDetails::new(&session);
+
+        let option = details.find_speed_option(&SessionConfigOptionValue::value_id("ultrafast"));
+
+        assert_eq!(option.map(|opt| opt.id.0.as_ref()), Some("speed"));
+    }
+
+    #[test]
+    fn find_speed_option_matches_value_id_in_grouped_select() {
+        let grouped = SessionConfigOption::new(
+            "speed",
+            "Speed",
+            SessionConfigKind::Select(SessionConfigSelect::new(
+                "standard",
+                vec![SessionConfigSelectGroup::new(
+                    "speeds",
+                    "Speeds",
+                    vec![
+                        SessionConfigSelectOption::new("standard", "Standard"),
+                        SessionConfigSelectOption::new("ultrafast", "Ultrafast"),
+                    ],
+                )],
+            )),
+        )
+        .category(SessionConfigOptionCategory::Speed);
+        let session = NewSessionResponse::new("test-session").config_options(vec![grouped]);
+        let details = SessionDetails::new(&session);
+
+        let option = details.find_speed_option(&SessionConfigOptionValue::value_id("ultrafast"));
+
+        assert_eq!(option.map(|opt| opt.id.0.as_ref()), Some("speed"));
+    }
+
+    #[test]
+    fn find_speed_option_returns_none_for_unknown_value_id() {
+        let session =
+            NewSessionResponse::new("test-session").config_options(vec![select_speed_option()]);
+        let details = SessionDetails::new(&session);
+
+        let option = details.find_speed_option(&SessionConfigOptionValue::value_id("warp"));
+
+        assert_eq!(option, None);
+    }
+
+    #[test]
+    fn find_speed_option_returns_none_for_boolean_when_only_select_exists() {
+        let session =
+            NewSessionResponse::new("test-session").config_options(vec![select_speed_option()]);
+        let details = SessionDetails::new(&session);
+
+        let option = details.find_speed_option(&SessionConfigOptionValue::boolean(true));
+
+        assert_eq!(option, None);
+    }
+
+    #[test]
+    fn find_speed_option_returns_none_when_no_speed_options_exist() {
+        let session = NewSessionResponse::new("test-session").config_options(vec![
+            SessionConfigOption::boolean("fast_mode", "Fast mode", false)
+                .category(SessionConfigOptionCategory::ModelConfig),
+        ]);
+        let details = SessionDetails::new(&session);
+
+        let option = details.find_speed_option(&SessionConfigOptionValue::boolean(true));
+
+        assert_eq!(option, None);
     }
 }

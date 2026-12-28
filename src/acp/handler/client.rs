@@ -202,6 +202,12 @@ impl Handler {
                 .await
                 .upsert_subagent(self.agent.clone(), session_id.clone(), update);
         }
+        if let SessionUpdate::ConfigOptionUpdate(update) = &session_notification.update {
+            let mut state = self.state.lock().await;
+            if let Some(details) = state.session_info.get_mut(&session_id) {
+                details.replace_config_options(update.config_options.clone());
+            }
+        }
 
         let state = self.state.lock().await;
         if !matches!(session_notification.update, SessionUpdate::Notice(_))

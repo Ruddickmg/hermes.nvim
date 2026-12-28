@@ -3,6 +3,7 @@
 // It was written as dead test code and was never compiled. The "allowed" tests in it
 // timeout due to test environment issues. Keep it undeclared until those are resolved.
 pub mod response;
+pub mod speed;
 
 use crate::helpers::{MockRequestHandler, mock_connection_manager, mock_runtime};
 use agent_client_protocol::RawJsonRpcId;

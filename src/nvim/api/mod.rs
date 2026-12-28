@@ -21,8 +21,10 @@ pub mod resume_session;
 pub mod set_config_option;
 pub mod set_mode;
 pub mod set_model;
+pub mod set_speed;
 pub mod set_thought_level;
 pub mod setup;
+pub mod speeds;
 pub mod system_prompt;
 pub mod thought_levels;
 
@@ -50,6 +52,7 @@ pub use resume_session::*;
 pub use set_config_option::*;
 pub use set_mode::*;
 pub use set_model::*;
+pub use set_speed::*;
 pub use set_thought_level::*;
 pub use setup::*;
 pub use system_prompt::*;
@@ -253,6 +256,18 @@ impl Hermes {
         )
     }
 
+    fn speeds_method(&self) -> Object {
+        self.api_method(|api: Rc<RefCell<Api>>, session_id: String| async move {
+            api.try_borrow()?.speeds(session_id).await
+        })
+    }
+
+    fn set_speed_method(&self) -> Object {
+        self.api_method(|api: Rc<RefCell<Api>>, args: SetSpeedArgs| async move {
+            api.try_borrow()?.set_speed(args).await
+        })
+    }
+
     fn setup_method(&self) -> Object {
         self.api_method(|api: Rc<RefCell<Api>>, args: SetupArgs| async move {
             api.try_borrow()?.setup(args).await
@@ -297,6 +312,8 @@ impl From<Hermes> for Dictionary {
             ("set_model", hermes.set_model_method()),
             ("thought_levels", hermes.thought_levels_method()),
             ("set_thought_level", hermes.set_thought_level_method()),
+            ("speeds", hermes.speeds_method()),
+            ("set_speed", hermes.set_speed_method()),
             ("setup", hermes.setup_method()),
             ("prompt", hermes.prompt_method()),
             ("respond", hermes.respond_method()),
