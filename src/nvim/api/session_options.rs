@@ -196,4 +196,21 @@ mod tests {
             }
         );
     }
+
+    proptest! {
+        #[test]
+        fn from_object_string_fields_never_panic(
+            cwd in "[a-zA-Z0-9_./-]{0,32}",
+            session_id in "[a-zA-Z0-9_-]{0,32}",
+        ) {
+            let mut dict = Dictionary::new();
+            dict.insert("cwd", cwd.clone());
+            dict.insert("session_id", session_id.clone());
+
+            let args = SessionOptionsArgs::from_object(Object::from(dict)).unwrap();
+
+            prop_assert_eq!(args.cwd, Some(PathBuf::from(cwd)));
+            prop_assert_eq!(args.session_id, Some(session_id));
+        }
+    }
 }
