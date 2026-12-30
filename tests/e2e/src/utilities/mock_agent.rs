@@ -9,15 +9,15 @@
 use agent_client_protocol::{
     self as acp, Agent, ByteStreams, Lines, Stdio, on_receive_notification, on_receive_request,
     v1::schema::{
-        AuthenticateRequest, AuthenticateResponse, CancelNotification, CancelRequestNotification,
-        CloseSessionRequest, CloseSessionResponse, ContentBlock, ContentChunk,
-        DeleteSessionRequest, DeleteSessionResponse, InitializeRequest, InitializeResponse,
-        ListSessionsRequest, ListSessionsResponse, LoadSessionRequest, LoadSessionResponse,
-        LogoutRequest, LogoutResponse, NewSessionRequest, NewSessionResponse, PromptRequest,
-        PromptResponse, ResumeSessionRequest, ResumeSessionResponse, SessionNotification,
-        SessionUpdate, SetSessionConfigOptionRequest, SetSessionConfigOptionResponse,
-        SetSessionModeRequest, SetSessionModeResponse, StopReason, TerminalOutputRequest,
-        TextContent, WaitForTerminalExitRequest,
+        AuthStatusRequest, AuthStatusResponse, AuthenticateRequest, AuthenticateResponse,
+        CancelNotification, CancelRequestNotification, CloseSessionRequest, CloseSessionResponse,
+        ContentBlock, ContentChunk, DeleteSessionRequest, DeleteSessionResponse, InitializeRequest,
+        InitializeResponse, ListSessionsRequest, ListSessionsResponse, LoadSessionRequest,
+        LoadSessionResponse, LogoutRequest, LogoutResponse, NewSessionRequest, NewSessionResponse,
+        PromptRequest, PromptResponse, ResumeSessionRequest, ResumeSessionResponse,
+        SessionNotification, SessionUpdate, SetSessionConfigOptionRequest,
+        SetSessionConfigOptionResponse, SetSessionModeRequest, SetSessionModeResponse, StopReason,
+        TerminalOutputRequest, TextContent, WaitForTerminalExitRequest,
     },
     v1::{ConnectionTo, Responder},
 };
@@ -766,6 +766,37 @@ fn build_mock_agent_builder(
             },
             on_receive_request!(),
         )
+        .on_receive_request(
+            {
+                let config = config.clone();
+                move |_req: AuthStatusRequest,
+                      responder: Responder<AuthStatusResponse>,
+                      _cx: ConnectionTo<acp::Client>| {
+                    let config = config.clone();
+                    async move {
+                        let dur = config.lock().unwrap().timeout;
+                        let result = timeout(dur, async {
+                            let response = config
+                                .lock()
+                                .unwrap()
+                                .authentication_status_response
+                                .clone()
+                                .unwrap_or_else(|| {
+                                    AuthStatusResponse::new(
+                                        agent_client_protocol::v1::schema::AuthState::Unknown,
+                                    )
+                                });
+                            Ok::<_, acp::Error>(response)
+                        })
+                        .await
+                        .map_err(|_| internal_error("authentication_status timed out"))
+                        .and_then(|r| r);
+                        responder.respond_with_result(result)
+                    }
+                }
+            },
+            on_receive_request!(),
+        )
     // NOTE: `ExtRequest`/`ExtNotification` are not `JsonRpcRequest`/`JsonRpcNotification`
     // in the ACP SDK. Handling them would require defining a custom
     // typed wrapper or registering a catch-all `on_receive_dispatch`. The previous
@@ -957,6 +988,18 @@ async fn handle_prompt(
                 SessionNotification::new(request.session_id.clone(), SessionUpdate::Notice(notice));
             cx.send_notification(notification)
                 .map_err(|e| internal_error(format!("notice failed: {}", e)))?;
+        }
+
+        // Send authentication status update notification (if configured)
+        let authentication_status_update = {
+            let config = config.lock().unwrap();
+            config.authentication_status_update_notification.clone()
+        };
+
+        if let Some(update) = authentication_status_update {
+            cx.send_notification(update).map_err(|e| {
+                internal_error(format!("authentication status update failed: {}", e))
+            })?;
         }
 
         // Send extra session notifications (subagents, session messages, chunks)

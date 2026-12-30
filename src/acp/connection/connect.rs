@@ -96,6 +96,10 @@ async fn dispatch(
             let response = cx.send_request(request).block_task().await?;
             client.logged_out(response).await?;
         }
+        UserRequest::AuthenticationStatus(request) => {
+            let response = cx.send_request(request).block_task().await?;
+            client.authentication_status(response).await?;
+        }
         UserRequest::Close => return Err(Error::InvalidInput(format!("{:?}", msg))),
     }
     Ok(())

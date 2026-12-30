@@ -610,6 +610,13 @@ function M.speeds(session_id)
 	end)
 end
 
+---Query the agent's current authentication status
+function M.authentication_status()
+	execute_async(function()
+		load_native_sync().authentication_status()
+	end)
+end
+
 ---Get available model configuration options for a session
 ---@param session_id string Session ID
 function M.model_configurations(session_id)

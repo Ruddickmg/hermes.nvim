@@ -2,11 +2,11 @@ use std::sync::Arc;
 
 use agent_client_protocol::RawJsonRpcId;
 use agent_client_protocol::v1::schema::{
-    AuthenticateResponse, CloseSessionResponse, DeleteSessionResponse, ExtResponse,
-    ForkSessionResponse, InitializeResponse, ListSessionsResponse, LoadSessionResponse,
-    LogoutResponse, NewSessionResponse, PromptResponse, ResumeSessionResponse, SessionConfigKind,
-    SessionConfigOption, SessionConfigOptionCategory, SetSessionConfigOptionResponse,
-    SetSessionModeResponse,
+    AuthStatusResponse, AuthenticateResponse, CloseSessionResponse, DeleteSessionResponse,
+    ExtResponse, ForkSessionResponse, InitializeResponse, ListSessionsResponse,
+    LoadSessionResponse, LogoutResponse, NewSessionResponse, PromptResponse, ResumeSessionResponse,
+    SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory,
+    SetSessionConfigOptionResponse, SetSessionModeResponse,
 };
 use async_channel::bounded;
 use serde::Serialize;
@@ -61,7 +61,8 @@ impl Handler {
                     "delete": info.agent_capabilities.session_capabilities.delete.is_some(),
                 },
                 "auth": {
-                    "logout": info.agent_capabilities.auth.logout.is_some()
+                    "logout": info.agent_capabilities.auth.logout.is_some(),
+                    "status": info.agent_capabilities.auth.status.is_some()
                 },
             },
             // TODO: handle each type of auth method
@@ -96,6 +97,12 @@ impl Handler {
     #[instrument(level = "trace", skip(self))]
     pub async fn authenticated(&self, response: AuthenticateResponse) -> Result<(), Error> {
         self.execute_autocommand(Commands::Authenticated, response)
+            .await
+    }
+
+    #[instrument(level = "trace", skip(self))]
+    pub async fn authentication_status(&self, response: AuthStatusResponse) -> Result<(), Error> {
+        self.execute_autocommand(Commands::AuthenticationStatus, response)
             .await
     }
 

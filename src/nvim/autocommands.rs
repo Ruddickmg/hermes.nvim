@@ -33,6 +33,8 @@ pub enum Commands {
     SessionUpdate,
     Prompted,
     Authenticated,
+    AuthenticationStatus,
+    AuthenticationStatusUpdate,
     TerminalAuthentication,
     LoggedOut,
     ConfigurationUpdated,
@@ -119,6 +121,8 @@ impl TryFrom<&str> for Commands {
             "SessionUpdate" => Ok(Commands::SessionUpdate),
             "Prompted" => Ok(Commands::Prompted),
             "Authenticated" => Ok(Commands::Authenticated),
+            "AuthenticationStatus" => Ok(Commands::AuthenticationStatus),
+            "AuthenticationStatusUpdate" => Ok(Commands::AuthenticationStatusUpdate),
             "TerminalAuthentication" => Ok(Commands::TerminalAuthentication),
             "LoggedOut" => Ok(Commands::LoggedOut),
             "ConfigurationUpdated" => Ok(Commands::ConfigurationUpdated),
@@ -465,6 +469,38 @@ mod tests {
         assert_eq!(
             Commands::try_from("Authenticated").unwrap(),
             Commands::Authenticated
+        );
+    }
+
+    #[test]
+    fn test_commands_authentication_status() {
+        assert_eq!(
+            Commands::try_from("AuthenticationStatus").unwrap(),
+            Commands::AuthenticationStatus
+        );
+    }
+
+    #[test]
+    fn test_commands_authentication_status_display() {
+        assert_eq!(
+            format!("{}", Commands::AuthenticationStatus),
+            "AuthenticationStatus"
+        );
+    }
+
+    #[test]
+    fn test_commands_authentication_status_update() {
+        assert_eq!(
+            Commands::try_from("AuthenticationStatusUpdate").unwrap(),
+            Commands::AuthenticationStatusUpdate
+        );
+    }
+
+    #[test]
+    fn test_commands_authentication_status_update_display() {
+        assert_eq!(
+            format!("{}", Commands::AuthenticationStatusUpdate),
+            "AuthenticationStatusUpdate"
         );
     }
 

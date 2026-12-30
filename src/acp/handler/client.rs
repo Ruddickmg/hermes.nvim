@@ -6,13 +6,13 @@ use agent_client_protocol::RawJsonRpcId;
 use agent_client_protocol::{
     Error, Result,
     v1::schema::{
-        CompleteElicitationNotification, CreateElicitationRequest, CreateElicitationResponse,
-        CreateTerminalRequest, CreateTerminalResponse, ElicitationMode, ElicitationScope,
-        ReadTextFileRequest, ReadTextFileResponse, ReleaseTerminalRequest, ReleaseTerminalResponse,
-        RequestPermissionRequest, RequestPermissionResponse, SessionId, SessionNotification,
-        SessionUpdate, TerminalExitStatus, TerminalOutputRequest, TerminalOutputResponse,
-        WaitForTerminalExitRequest, WaitForTerminalExitResponse, WriteTextFileRequest,
-        WriteTextFileResponse,
+        AuthStatusUpdateNotification, CompleteElicitationNotification, CreateElicitationRequest,
+        CreateElicitationResponse, CreateTerminalRequest, CreateTerminalResponse, ElicitationMode,
+        ElicitationScope, ReadTextFileRequest, ReadTextFileResponse, ReleaseTerminalRequest,
+        ReleaseTerminalResponse, RequestPermissionRequest, RequestPermissionResponse, SessionId,
+        SessionNotification, SessionUpdate, TerminalExitStatus, TerminalOutputRequest,
+        TerminalOutputResponse, WaitForTerminalExitRequest, WaitForTerminalExitResponse,
+        WriteTextFileRequest, WriteTextFileResponse,
     },
 };
 use async_channel::bounded;
@@ -110,6 +110,16 @@ impl Handler {
         info!("Elicitation complete: {:?}", notification);
         Ok(self
             .execute_autocommand(Commands::ElicitationComplete, notification)
+            .await?)
+    }
+
+    pub async fn authentication_status_update(
+        &self,
+        notification: AuthStatusUpdateNotification,
+    ) -> Result<()> {
+        info!("Authentication status update: {:?}", notification);
+        Ok(self
+            .execute_autocommand(Commands::AuthenticationStatusUpdate, notification)
             .await?)
     }
 

@@ -1,5 +1,6 @@
 pub mod agents;
 pub mod authenticate;
+pub mod authentication_status;
 pub mod cancel;
 pub mod close_session;
 pub mod config_options;
@@ -190,6 +191,12 @@ impl Hermes {
         })
     }
 
+    fn authentication_status_method(&self) -> Object {
+        self.api_method(|api: Rc<RefCell<Api>>, _: ()| async move {
+            api.try_borrow()?.authentication_status().await
+        })
+    }
+
     fn config_options_method(&self) -> Object {
         self.api_method(|api: Rc<RefCell<Api>>, session_id: String| async move {
             api.try_borrow()?.config_options(session_id).await
@@ -308,6 +315,10 @@ impl From<Hermes> for Dictionary {
             ("model_configurations", hermes.model_configurations_method()),
             ("configure_model", hermes.configure_model_method()),
             ("authenticate", hermes.authenticate_method()),
+            (
+                "authentication_status",
+                hermes.authentication_status_method(),
+            ),
             ("set_mode", hermes.set_mode_method()),
             ("set_model", hermes.set_model_method()),
             ("thought_levels", hermes.thought_levels_method()),

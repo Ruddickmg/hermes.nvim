@@ -384,6 +384,29 @@ vim.api.nvim_create_autocmd("User", {
 
 > **Triggers:** [Authenticated](#authenticated) on success, or [TerminalAuthentication](#terminalauthentication) when the selected method is terminal.
 
+### 🪪 Authentication Status
+
+Query the agent's current authentication status.
+
+```lua
+local hermes = require("hermes")
+local Autocommand = hermes.Autocommand
+
+hermes.authentication_status()
+
+vim.api.nvim_create_autocmd("User", {
+  group = "hermes",
+  pattern = Autocommand.AuthenticationStatus,
+  callback = function(args)
+    ---@type HermesAuthenticationStatus
+    local status = args.data
+    print(status.state) -- "authenticated" | "unauthenticated" | "not_required" | "unknown"
+  end,
+})
+```
+
+> **Triggers:** [AuthenticationStatus](#authenticationstatus) autocommand when the status has been retrieved.
+
 ### 💬 Prompt
 > **Note on `promptId`:** All agent notification autocommands (sourced from 🤖 Agent) include a `promptId` field. This UUID is generated when a prompt is sent (via `prompt()`) or when a user message chunk arrives from the agent, and it is attached to all subsequent notifications for that session so you can correlate messages within a single prompt/response cycle.
 
@@ -1743,6 +1766,38 @@ Below is a list of all autocommands and their associated data (passed to the cal
       <td>Authentication completed</td>
       <td>⚡ <a href="#-authenticate">authenticate()</a></td>
       <td><pre><code class="language-json">{
+}</code></pre></td>
+    </tr>
+    <tr id="authenticationstatus">
+      <td><code>AuthenticationStatus</code></td>
+      <td>Current authentication status snapshot</td>
+      <td>⚡ <a href="#-authentication-status">authentication_status()</a></td>
+      <td><pre><code class="language-json">{
+  "state": "authenticated | unauthenticated | not_required | unknown",
+  "accounts": [
+    {
+      "label": "string",
+      "active": true,
+      "email": "string (optional)",
+      "name": "string (optional)",
+      "organization": "string (optional)",
+      "description": "string (optional)"
+    }
+  ]
+}</code></pre></td>
+    </tr>
+    <tr id="authenticationstatusupdate">
+      <td><code>AuthenticationStatusUpdate</code></td>
+      <td>Authentication status changed (full snapshot)</td>
+      <td>🤖 Agent</td>
+      <td><pre><code class="language-json">{
+  "state": "authenticated | unauthenticated | not_required | unknown",
+  "accounts": [
+    {
+      "label": "string",
+      "active": true
+    }
+  ]
 }</code></pre></td>
     </tr>
     <tr>

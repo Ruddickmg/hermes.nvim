@@ -276,7 +276,36 @@ Autocommand triggered: ~
     TerminalAuthentication - Terminal auth method selected (authenticate())
 
 -------------------------------------------------------------------------------
-4.6 LIST SESSIONS                                     *hermes-list-sessions*
+4.6 AUTHENTICATION STATUS                                      *hermes-authentication-status*
+
+*hermes.authentication_status()*                      Query current authentication status
+
+Queries the agent for its current authentication state. Requires the agent to
+advertise `agentCapabilities.auth.status`.
+
+Example: >
+    local hermes = require("hermes")
+    local Autocommand = hermes.Autocommand
+
+    hermes.authentication_status()
+
+    vim.api.nvim_create_autocmd("User", {
+        group = "hermes",
+        pattern = Autocommand.AuthenticationStatus,
+        callback = function(args)
+            ---@type HermesAuthenticationStatus
+            local status = args.data
+            print(status.state)
+        end
+    })
+<
+
+Autocommands triggered: ~
+    AuthenticationStatus - Authentication status snapshot (authentication_status())
+    AuthenticationStatusUpdate - Agent-pushed authentication status update
+
+-------------------------------------------------------------------------------
+4.7 LIST SESSIONS                                     *hermes-list-sessions*
 
 *hermes.list_sessions()*                                   List all sessions
 
@@ -848,6 +877,8 @@ notifications sourced from the agent.
 *AgentTextMessage*              A text message from the agent
 *AgentTextThought*              Textual thought/reasoning from the agent
 *Authenticated*                 Authentication completed (authenticate())
+*AuthenticationStatus*                    Authentication status snapshot (authentication_status())
+*AuthenticationStatusUpdate*              Agent-pushed authentication status update
 *AvailableCommands*             Available commands are updated
 *CompactionSummaryChunk*        Streamed chunk of a compaction summary
 *CompactionUpdate*              Status update for a context compaction

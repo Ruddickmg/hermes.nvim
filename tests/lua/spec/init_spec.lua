@@ -266,6 +266,10 @@ describe("hermes.init (main API)", function()
 		it("exports set_config_option from Rust", function()
 			assert.is_function(native.set_config_option)
 		end)
+
+		it("exports authentication_status from Rust", function()
+			assert.is_function(native.authentication_status)
+		end)
 	end)
 
 	describe("API function signatures", function()

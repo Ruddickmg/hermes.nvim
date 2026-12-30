@@ -2,6 +2,7 @@ pub const TIMEOUT_IN_SECONDS: u64 = 30; // seconds
 
 pub mod agents;
 pub mod authenticate;
+pub mod authentication_status;
 pub mod cancellation;
 pub mod compaction;
 pub mod config_options;
