@@ -3,15 +3,16 @@
 use agent_client_protocol::RawJsonRpcId;
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
-    AgentCapabilities, AuthenticateResponse, CloseSessionResponse, CompactionSummaryChunk,
-    CompactionUpdate, CompleteElicitationNotification, CreateElicitationRequest,
-    CreateTerminalRequest, DeleteSessionResponse, ExtResponse, Implementation, InitializeRequest,
-    InitializeResponse, ListSessionsResponse, LoadSessionResponse, McpCapabilities,
-    NewSessionResponse, Notice, PermissionOption, PermissionOptionId, PermissionOptionKind,
-    PromptCapabilities, ReadTextFileRequest, ReleaseTerminalRequest, RequestPermissionRequest,
-    ResumeSessionResponse, SessionAdditionalDirectoriesCapabilities, SessionCapabilities,
-    SessionCloseCapabilities, SessionDeleteCapabilities, SessionForkCapabilities, SessionId,
-    SessionInfo, SessionListCapabilities, SessionNotification, SessionResumeCapabilities,
+    AgentCapabilities, AuthStatusResponse, AuthStatusUpdateNotification, AuthenticateResponse,
+    CloseSessionResponse, CompactionSummaryChunk, CompactionUpdate,
+    CompleteElicitationNotification, CreateElicitationRequest, CreateTerminalRequest,
+    DeleteSessionResponse, ExtResponse, Implementation, InitializeRequest, InitializeResponse,
+    ListSessionsResponse, LoadSessionResponse, McpCapabilities, NewSessionResponse, Notice,
+    PermissionOption, PermissionOptionId, PermissionOptionKind, PromptCapabilities,
+    ReadTextFileRequest, ReleaseTerminalRequest, RequestPermissionRequest, ResumeSessionResponse,
+    SessionAdditionalDirectoriesCapabilities, SessionCapabilities, SessionCloseCapabilities,
+    SessionDeleteCapabilities, SessionForkCapabilities, SessionId, SessionInfo,
+    SessionListCapabilities, SessionNotification, SessionResumeCapabilities,
     SetSessionConfigOptionRequest, SetSessionConfigOptionResponse, SetSessionModeResponse,
     TerminalOutputRequest, ToolCallId, ToolCallUpdate, ToolCallUpdateFields,
     WaitForTerminalExitRequest, WriteTextFileRequest,
@@ -46,6 +47,10 @@ pub struct MockConfig {
     pub ext_response: Option<ExtResponse>,
     /// Session tracking (used for default behavior of load_session and list_sessions)
     pub sessions: HashMap<SessionId, SessionInfo>,
+    /// Optional override for auth/status response
+    pub authentication_status_response: Option<AuthStatusResponse>,
+    /// Optional authentication status update notification to send during prompt (None = skip)
+    pub authentication_status_update_notification: Option<AuthStatusUpdateNotification>,
     /// Global timeout for all agent methods
     pub timeout: Duration,
     /// Terminal creation request to send during prompt (None = skip)
@@ -131,6 +136,8 @@ impl Default for MockConfig {
             set_session_config_option_request: None,
             ext_response: None,
             sessions: HashMap::new(),
+            authentication_status_response: None,
+            authentication_status_update_notification: None,
             timeout: Duration::from_secs(30),
             create_terminal_request: None,
             terminal_output_request: None,

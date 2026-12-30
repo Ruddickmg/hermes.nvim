@@ -678,6 +678,20 @@
 ---@alias HermesThoughtLevelUpdated ThoughtLevelOption
 ---@alias HermesSpeeds ConfigOption[]
 ---@alias HermesSpeedUpdated ConfigOption
+
+---@class HermesAuthenticationAccount
+---@field label string Account/credential label
+---@field description? string Short description (never credentials)
+---@field active? boolean Whether this account is currently used by default
+---@field name? string Display name of the user
+---@field email? string Email address
+---@field organization? string Organization/team/workspace
+
+---@class HermesAuthenticationStatus
+---@field state "authenticated"|"unauthenticated"|"not_required"|"unknown"|string
+---@field accounts? HermesAuthenticationAccount[]
+
+---@alias HermesAuthenticationStatusUpdate HermesAuthenticationStatus
 -- luacov: enable
 
 -- ============================================================================
@@ -809,6 +823,8 @@ local Autocommand = {
 	AgentTextMessage = "AgentTextMessage",
 	AgentTextThought = "AgentTextThought",
 	Authenticated = "Authenticated",
+	AuthenticationStatus = "AuthenticationStatus",
+	AuthenticationStatusUpdate = "AuthenticationStatusUpdate",
 	AvailableCommands = "AvailableCommands",
 	CompactionSummaryChunk = "CompactionSummaryChunk",
 	CompactionUpdate = "CompactionUpdate",

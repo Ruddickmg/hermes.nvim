@@ -14,10 +14,10 @@ use crate::{
 };
 use agent_client_protocol::RawJsonRpcId;
 use agent_client_protocol::v1::schema::{
-    AuthenticateRequest, CancelNotification, CloseSessionRequest, DeleteSessionRequest,
-    ForkSessionRequest, InitializeRequest, ListSessionsRequest, LoadSessionRequest, LogoutRequest,
-    NewSessionRequest, PromptRequest, ResumeSessionRequest, SetSessionConfigOptionRequest,
-    SetSessionModeRequest,
+    AuthStatusRequest, AuthenticateRequest, CancelNotification, CloseSessionRequest,
+    DeleteSessionRequest, ForkSessionRequest, InitializeRequest, ListSessionsRequest,
+    LoadSessionRequest, LogoutRequest, NewSessionRequest, PromptRequest, ResumeSessionRequest,
+    SetSessionConfigOptionRequest, SetSessionModeRequest,
 };
 use async_channel::Sender;
 pub use manager::*;
@@ -41,6 +41,7 @@ pub enum UserRequest {
     CloseSession(CloseSessionRequest),
     DeleteSession(DeleteSessionRequest),
     Logout(LogoutRequest),
+    AuthenticationStatus(AuthStatusRequest),
 }
 
 #[derive(Debug)]
@@ -192,6 +193,13 @@ impl Connection {
     #[tracing::instrument(level = "trace", skip(self))]
     pub async fn logout(&self, request: LogoutRequest) -> Result<()> {
         self.send(UserRequest::Logout(request)).await?;
+        Ok(())
+    }
+
+    #[tracing::instrument(level = "trace", skip(self))]
+    pub async fn authentication_status(&self, request: AuthStatusRequest) -> Result<()> {
+        self.send(UserRequest::AuthenticationStatus(request))
+            .await?;
         Ok(())
     }
 

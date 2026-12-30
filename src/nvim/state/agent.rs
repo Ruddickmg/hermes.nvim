@@ -185,6 +185,14 @@ impl AgentInfo {
         self.notify_user(allowed, "system prompts")
     }
 
+    pub fn can_get_authentication_status(&self) -> bool {
+        let allowed = self
+            .get_capabilities()
+            .map(|capabilities| capabilities.auth.status.is_some())
+            .unwrap_or(false);
+        self.notify_user(allowed, "authentication status")
+    }
+
     pub fn needs_local_history(&self, store_history: bool) -> bool {
         store_history && !self.can_load_session() && self.can_resume_sessions()
     }
@@ -603,6 +611,35 @@ mod tests {
         info.add_agent(agent.clone(), create_response_with_list_enabled());
         info.set_agent(agent);
         assert_eq!(info.can_list_sessions(), true);
+    }
+
+    fn response_with_authentication_status(enabled: bool) -> InitializeResponse {
+        let auth = if enabled {
+            agent_client_protocol::v1::schema::AgentAuthCapabilities::new()
+                .status(agent_client_protocol::v1::schema::AuthStatusCapabilities::new())
+        } else {
+            agent_client_protocol::v1::schema::AgentAuthCapabilities::new()
+        };
+        InitializeResponse::new(ProtocolVersion::V1)
+            .agent_capabilities(AgentCapabilities::new().auth(auth))
+    }
+
+    #[test]
+    fn test_can_get_authentication_status_returns_false_when_disabled() {
+        let mut info = AgentInfo::new();
+        let agent = agent_opencode();
+        info.add_agent(agent.clone(), response_with_authentication_status(false));
+        info.set_agent(agent);
+        assert!(!info.can_get_authentication_status());
+    }
+
+    #[test]
+    fn test_can_get_authentication_status_returns_true_when_enabled() {
+        let mut info = AgentInfo::new();
+        let agent = agent_opencode();
+        info.add_agent(agent.clone(), response_with_authentication_status(true));
+        info.set_agent(agent);
+        assert!(info.can_get_authentication_status());
     }
 
     fn create_response_with_additional_directories_enabled() -> InitializeResponse {
