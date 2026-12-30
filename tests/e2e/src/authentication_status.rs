@@ -86,7 +86,7 @@ fn test_authentication_status_update_notification_fires_autocommand() -> Result<
         FromObject::from_object(dict.get("disconnect").unwrap().clone())?;
     let create_session: Function<hermes::api::CreateSessionArgs, ()> =
         FromObject::from_object(dict.get("create_session").unwrap().clone())?;
-    let prompt: Function<PromptArgs, ()> =
+    let prompt: Function<PromptArgs, Option<nvim_oxi::String>> =
         FromObject::from_object(dict.get("prompt").unwrap().clone())?;
 
     let wait_for_initialization =
