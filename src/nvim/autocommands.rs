@@ -45,6 +45,7 @@ pub enum Commands {
     SessionsListed,
     SessionForked,
     SessionResumed,
+    SessionTitleUpdated,
     SessionClosed,
     SessionDeleted,
     SessionModelUpdated,
@@ -133,6 +134,7 @@ impl TryFrom<&str> for Commands {
             "SessionsListed" => Ok(Commands::SessionsListed),
             "SessionForked" => Ok(Commands::SessionForked),
             "SessionResumed" => Ok(Commands::SessionResumed),
+            "SessionTitleUpdated" => Ok(Commands::SessionTitleUpdated),
             "SessionClosed" => Ok(Commands::SessionClosed),
             "SessionDeleted" => Ok(Commands::SessionDeleted),
             "SessionModelUpdated" => Ok(Commands::SessionModelUpdated),
@@ -319,6 +321,22 @@ mod tests {
     #[test]
     fn test_commands_form_elicitation_display() {
         assert_eq!(format!("{}", Commands::FormElicitation), "FormElicitation");
+    }
+
+    #[test]
+    fn test_commands_session_title_updated_try_from() {
+        assert_eq!(
+            Commands::try_from("SessionTitleUpdated").unwrap(),
+            Commands::SessionTitleUpdated
+        );
+    }
+
+    #[test]
+    fn test_commands_session_title_updated_display() {
+        assert_eq!(
+            format!("{}", Commands::SessionTitleUpdated),
+            "SessionTitleUpdated"
+        );
     }
 
     #[test]

@@ -14,8 +14,8 @@ use agent_client_protocol::v1::schema::{
     SessionDeleteCapabilities, SessionForkCapabilities, SessionId, SessionInfo,
     SessionListCapabilities, SessionNotification, SessionResumeCapabilities,
     SetSessionConfigOptionRequest, SetSessionConfigOptionResponse, SetSessionModeResponse,
-    TerminalOutputRequest, ToolCallId, ToolCallUpdate, ToolCallUpdateFields,
-    WaitForTerminalExitRequest, WriteTextFileRequest,
+    SetSessionTitleRequest, SetSessionTitleResponse, TerminalOutputRequest, ToolCallId,
+    ToolCallUpdate, ToolCallUpdateFields, WaitForTerminalExitRequest, WriteTextFileRequest,
 };
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -41,6 +41,10 @@ pub struct MockConfig {
     pub set_session_mode_response: Option<SetSessionModeResponse>,
     /// Optional override for set_session_config_option response
     pub set_session_config_option_response: Option<SetSessionConfigOptionResponse>,
+    /// Optional override for set_session_title response
+    pub set_session_title_response: Option<SetSessionTitleResponse>,
+    /// The SetSessionTitleRequest most recently received (None = not yet received)
+    pub set_session_title_request: Option<SetSessionTitleRequest>,
     /// The SetSessionConfigOptionRequest most recently received (None = not yet received)
     pub set_session_config_option_request: Option<SetSessionConfigOptionRequest>,
     /// Optional override for ext_method response
@@ -134,6 +138,8 @@ impl Default for MockConfig {
             set_session_mode_response: None,
             set_session_config_option_response: None,
             set_session_config_option_request: None,
+            set_session_title_response: None,
+            set_session_title_request: None,
             ext_response: None,
             sessions: HashMap::new(),
             authentication_status_response: None,
@@ -228,6 +234,12 @@ impl MockConfig {
         response: SetSessionConfigOptionResponse,
     ) -> Self {
         self.set_session_config_option_response = Some(response);
+        self
+    }
+
+    /// Set a custom set_session_title response
+    pub fn set_set_session_title_response(mut self, response: SetSessionTitleResponse) -> Self {
+        self.set_session_title_response = Some(response);
         self
     }
 

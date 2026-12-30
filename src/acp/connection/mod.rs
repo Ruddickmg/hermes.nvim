@@ -17,7 +17,7 @@ use agent_client_protocol::v1::schema::{
     AuthStatusRequest, AuthenticateRequest, CancelNotification, CloseSessionRequest,
     DeleteSessionRequest, ForkSessionRequest, InitializeRequest, ListSessionsRequest,
     LoadSessionRequest, LogoutRequest, NewSessionRequest, PromptRequest, ResumeSessionRequest,
-    SetSessionConfigOptionRequest, SetSessionModeRequest,
+    SetSessionConfigOptionRequest, SetSessionModeRequest, SetSessionTitleRequest,
 };
 use async_channel::Sender;
 pub use manager::*;
@@ -42,6 +42,7 @@ pub enum UserRequest {
     DeleteSession(DeleteSessionRequest),
     Logout(LogoutRequest),
     AuthenticationStatus(AuthStatusRequest),
+    SetSessionTitle(SetSessionTitleRequest),
 }
 
 #[derive(Debug)]
@@ -200,6 +201,12 @@ impl Connection {
     pub async fn authentication_status(&self, request: AuthStatusRequest) -> Result<()> {
         self.send(UserRequest::AuthenticationStatus(request))
             .await?;
+        Ok(())
+    }
+
+    #[tracing::instrument(level = "trace", skip(self))]
+    pub async fn set_session_title(&self, request: SetSessionTitleRequest) -> Result<()> {
+        self.send(UserRequest::SetSessionTitle(request)).await?;
         Ok(())
     }
 
@@ -429,6 +436,33 @@ mod tests {
                 assert_eq!(received.session_id.0.as_ref(), "test-session");
             } else {
                 panic!("Expected DeleteSession request");
+            }
+        }));
+    }
+
+    #[test]
+    fn test_connection_set_session_title() {
+        use agent_client_protocol::v1::schema::{SessionId, SetSessionTitleRequest};
+        let executor = mock_runtime();
+        let (sender, receiver) = async_channel::bounded(1);
+        let connection = Arc::new(mock_connection(sender));
+
+        let request = SetSessionTitleRequest::new(SessionId::from("test-session"), "New Title");
+
+        smol::block_on(executor.run(async {
+            connection.set_session_title(request).await.unwrap();
+        }));
+
+        drop(connection);
+
+        smol::block_on(executor.run(async {
+            if let Ok(UserRequest::SetSessionTitle(received)) = receiver.recv().await {
+                assert_eq!(
+                    (received.session_id.to_string(), received.title.as_str()),
+                    ("test-session".to_string(), "New Title")
+                );
+            } else {
+                panic!("Expected SetSessionTitle request");
             }
         }));
     }

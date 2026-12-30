@@ -6,7 +6,7 @@ use agent_client_protocol::v1::schema::{
     ExtResponse, ForkSessionResponse, InitializeResponse, ListSessionsResponse,
     LoadSessionResponse, LogoutResponse, NewSessionResponse, PromptResponse, ResumeSessionResponse,
     SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory,
-    SetSessionConfigOptionResponse, SetSessionModeResponse,
+    SetSessionConfigOptionResponse, SetSessionModeResponse, SetSessionTitleResponse,
 };
 use async_channel::bounded;
 use serde::Serialize;
@@ -59,6 +59,7 @@ impl Handler {
                     "close": info.agent_capabilities.session_capabilities.close.is_some(),
                     "additionalDirectories": info.agent_capabilities.session_capabilities.additional_directories.is_some(),
                     "delete": info.agent_capabilities.session_capabilities.delete.is_some(),
+                    "title": info.agent_capabilities.session_capabilities.title.is_some(),
                 },
                 "auth": {
                     "logout": info.agent_capabilities.auth.logout.is_some(),
@@ -103,6 +104,20 @@ impl Handler {
     #[instrument(level = "trace", skip(self))]
     pub async fn authentication_status(&self, response: AuthStatusResponse) -> Result<(), Error> {
         self.execute_autocommand(Commands::AuthenticationStatus, response)
+            .await
+    }
+
+    #[instrument(level = "trace", skip(self))]
+    pub async fn session_title_set(
+        &self,
+        session_id: String,
+        response: SetSessionTitleResponse,
+    ) -> Result<(), Error> {
+        let data = WithSessionId {
+            session_id,
+            inner: response,
+        };
+        self.execute_autocommand(Commands::SessionTitleUpdated, data)
             .await
     }
 

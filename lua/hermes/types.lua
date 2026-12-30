@@ -380,6 +380,10 @@
 ---@class HermesSessionUpdate: HermesSessionNotification
 ---@field update { sessionUpdate: "session_info_update", title?: string, updatedAt?: string }
 
+---@class HermesSessionTitleUpdated
+---@field sessionId string
+---@field title string Persisted (possibly normalized) title returned by the agent
+
 ---@class HermesUsageUpdate: HermesSessionNotification
 ---@field update { sessionUpdate: "usage_update", used: number, size: number, cost: { amount: number, currency: string } }
 
@@ -577,6 +581,7 @@
 ---@field close boolean
 ---@field additionalDirectories boolean
 ---@field delete boolean
+---@field title boolean
 
 ---@class HermesAgentCapabilities
 ---@field loadSession boolean
@@ -860,6 +865,7 @@ local Autocommand = {
 	SessionModelUpdated = "SessionModelUpdated",
 	SessionResumed = "SessionResumed",
 	SessionsListed = "SessionsListed",
+	SessionTitleUpdated = "SessionTitleUpdated",
 	SessionUpdate = "SessionUpdate",
 	Speeds = "Speeds",
 	SpeedUpdated = "SpeedUpdated",

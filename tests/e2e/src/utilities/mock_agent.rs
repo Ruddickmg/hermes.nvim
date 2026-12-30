@@ -16,8 +16,9 @@ use agent_client_protocol::{
         LoadSessionResponse, LogoutRequest, LogoutResponse, NewSessionRequest, NewSessionResponse,
         PromptRequest, PromptResponse, ResumeSessionRequest, ResumeSessionResponse,
         SessionNotification, SessionUpdate, SetSessionConfigOptionRequest,
-        SetSessionConfigOptionResponse, SetSessionModeRequest, SetSessionModeResponse, StopReason,
-        TerminalOutputRequest, TextContent, WaitForTerminalExitRequest,
+        SetSessionConfigOptionResponse, SetSessionModeRequest, SetSessionModeResponse,
+        SetSessionTitleRequest, SetSessionTitleResponse, StopReason, TerminalOutputRequest,
+        TextContent, WaitForTerminalExitRequest,
     },
     v1::{ConnectionTo, Responder},
 };
@@ -791,6 +792,35 @@ fn build_mock_agent_builder(
                         .await
                         .map_err(|_| internal_error("authentication_status timed out"))
                         .and_then(|r| r);
+                        responder.respond_with_result(result)
+                    }
+                }
+            },
+            on_receive_request!(),
+        )
+        .on_receive_request(
+            {
+                let config = config.clone();
+                move |req: SetSessionTitleRequest,
+                      responder: Responder<SetSessionTitleResponse>,
+                      _cx: ConnectionTo<acp::Client>| {
+                    let config = config.clone();
+                    async move {
+                        let dur = config.lock().unwrap().timeout;
+                        let result =
+                            timeout(dur, async {
+                                let mut config = config.lock().unwrap();
+                                let requested_title = req.title.clone();
+                                config.set_session_title_request = Some(req);
+                                Ok::<_, acp::Error>(
+                                    config.set_session_title_response.clone().unwrap_or_else(
+                                        || SetSessionTitleResponse::new(requested_title),
+                                    ),
+                                )
+                            })
+                            .await
+                            .map_err(|_| internal_error("set_session_title timed out"))
+                            .and_then(|r| r);
                         responder.respond_with_result(result)
                     }
                 }

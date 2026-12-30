@@ -442,6 +442,7 @@ Autocommands triggered: ~
 *hermes.speeds()*                           List speed config options
 *hermes.config_options()*                   List all configuration options
 *hermes.set_config_option()*                Set any configuration option
+*hermes.set_session_title()*                Set session title
 
 hermes.cancel() cancels the current operation of the agent (e.g., stop
 generating text, stop a tool call in progress, etc). The argument may be a
@@ -495,6 +496,13 @@ configuration options for that session.
 set_config_option() takes a session ID and a table with `id` and `value` keys.
 `value` is a string for select options and a boolean for boolean options.
 
+set_session_title() takes a session ID and a new title, and requires the agent
+to advertise `agentCapabilities.sessionCapabilities.title`. The session does
+not need to be loaded. It fires the SessionTitleUpdated autocommand with
+`{ sessionId, title }`, where `title` is the persisted title returned by the
+agent (which may be normalized). Agents may also send a `session_info_update`
+notification with the new title, delivered via the SessionUpdate autocommand.
+
 Example: >
     -- Cancel current operation
     require("hermes").cancel(session_id)
@@ -513,12 +521,16 @@ Example: >
     -- Set speed (boolean fast-mode toggle or select speed value ID)
     require("hermes").set_speed(session_id, true)
     require("hermes").set_speed(session_id, "ultrafast")
+
+    -- Set session title
+    require("hermes").set_session_title(session_id, "Investigate OAuth timeout")
 <
 
 Autocommands triggered: ~
     ModeUpdated, Modes, SessionModelUpdated, Models, ModelConfigurations,
     ModelConfigurationUpdated, ThoughtLevelUpdated, ThoughtLevels,
-    SpeedUpdated, Speeds, ConfigOptions, ConfigurationUpdated
+    SpeedUpdated, Speeds, ConfigOptions, ConfigurationUpdated,
+    SessionTitleUpdated
 
 -------------------------------------------------------------------------------
 4.10 RESPONDING TO REQUESTS                         *hermes-respond*
@@ -926,6 +938,7 @@ notifications sourced from the agent.
 *SessionResumed*                Session resumed successfully
                                  (resume_session())
 *SessionsListed*                Session list received (list_sessions())
+*SessionTitleUpdated*           Session title set (set_session_title())
 *SessionUpdate*                 Session metadata updated (title, timestamps,
                                  etc)
 *Speeds*                        Available speed config options retrieved

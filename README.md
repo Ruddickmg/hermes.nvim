@@ -803,6 +803,33 @@ vim.api.nvim_create_autocmd("User", {
 > [!NOTE]
 > [RequestCancelled](#requestcancelled) may also be triggered by the agent (agents can cancel requests). A subagent session ID can also be used when supported by the connected agent.
 
+### 🏷️ Set session title (**Optional**)
+
+Set the title of a session.
+
+```lua
+local hermes = require("hermes")
+local Autocommand = hermes.Autocommand
+
+-- call signature
+hermes.set_session_title(session_id, title)
+
+-- example
+vim.api.nvim_create_autocmd("User", {
+  group = "hermes",
+  pattern = Autocommand.SessionTitleUpdated,
+  callback = function(args)
+    ---@type HermesSessionTitleUpdated
+    local data = args.data
+    print("Title set to: " .. data.title)
+  end,
+})
+
+hermes.set_session_title("some-session-id", "Investigate OAuth timeout")
+```
+
+> **Triggers:** [SessionTitleUpdated](#sessiontitleupdated) autocommand upon completion.
+
 ### 🎯 Set mode (**Optional**)
 
 Set what mode the agent is in (the plan/build modes for opencode for example)
@@ -1945,7 +1972,8 @@ Below is a list of all autocommands and their associated data (passed to the cal
       "resume": "boolean",
       "close": "boolean",
       "additionalDirectories": "boolean",
-      "delete": "boolean"
+      "delete": "boolean",
+      "title": "boolean"
     },
     "auth": {
       "logout": "boolean"
@@ -2524,6 +2552,15 @@ Below is a list of all autocommands and their associated data (passed to the cal
   "nextCursor": "string (optional)"
 }</code></pre></td>
     </tr>
+    <tr id="sessiontitleupdated">
+      <td><code>SessionTitleUpdated</code></td>
+      <td>Session title set (persisted title returned by agent)</td>
+      <td>⚡ <a href="#-set-session-title-optional">set_session_title()</a></td>
+      <td><pre><code class="language-json">{
+  "sessionId": "string",
+  "title": "string"
+}</code></pre></td>
+    </tr>
     <tr id="sessionupdate">
       <td><code>SessionUpdate</code></td>
       <td>Session metadata updated (title, timestamps, etc.)</td>
@@ -3093,7 +3130,7 @@ cargo build --release
 -- functionality
 - [x] [speed-config-category](https://agentclientprotocol.com/rfds/speed-config-category)
 - [ ] [Agent Authentication State Query](https://agentclientprotocol.com/rfds/get-auth-state)
-- [ ] [session-set-title](https://agentclientprotocol.com/rfds/session-set-title)
+- [x] [session-set-title](https://agentclientprotocol.com/rfds/session-set-title)
 - [ ] [session-options](https://agentclientprotocol.com/rfds/session-options)
 - [ ] Support "unstable"/proposed ACP methods
   - [ ] [Fork sessions](https://agentclientprotocol.com/rfds/session-fork)

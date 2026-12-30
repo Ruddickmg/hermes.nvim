@@ -17,6 +17,7 @@ pub mod models;
 pub mod modes;
 pub mod set_mode;
 pub mod set_model;
+pub mod set_session_title;
 pub mod speed;
 pub mod thought_levels;
 

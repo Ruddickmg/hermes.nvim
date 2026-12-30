@@ -551,6 +551,15 @@ function M.set_mode(session_id, mode)
 	end)
 end
 
+---Set the title of a session (requires `sessionCapabilities.title`)
+---@param session_id string Session ID
+---@param title string New title (the agent may normalize it)
+function M.set_session_title(session_id, title)
+	execute_async(function()
+		load_native_sync().set_session_title(session_id, title)
+	end)
+end
+
 ---Set session model
 ---@param session_id string Session ID
 ---@param model string Model ID/Name
