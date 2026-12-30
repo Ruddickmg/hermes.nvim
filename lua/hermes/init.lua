@@ -651,6 +651,14 @@ function M.config_options(session_id)
 	end)
 end
 
+---Query the config options and modes a session would start with, without creating or resuming it
+---@param opts? SessionOptionsQuery Options for the query (cwd defaults to the project root)
+function M.session_options(opts)
+	execute_async(function()
+		load_native_sync().session_options(opts)
+	end)
+end
+
 ---Set any configuration option for a session
 ---@param session_id string Session ID
 ---@param config SetConfigOptionConfig Table with `id` and `value` keys

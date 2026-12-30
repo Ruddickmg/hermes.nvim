@@ -274,6 +274,10 @@ describe("hermes.init (main API)", function()
 		it("exports set_session_title from Rust", function()
 			assert.is_function(native.set_session_title)
 		end)
+
+		it("exports session_options from Rust", function()
+			assert.is_function(native.session_options)
+		end)
 	end)
 
 	describe("API function signatures", function()

@@ -105,6 +105,10 @@ async fn dispatch(
             let response = cx.send_request(request).block_task().await?;
             client.session_title_set(session_id, response).await?;
         }
+        UserRequest::SessionOptions(request) => {
+            let response = cx.send_request(request).block_task().await?;
+            client.session_options(response).await?;
+        }
         UserRequest::Close => return Err(Error::InvalidInput(format!("{:?}", msg))),
     }
     Ok(())

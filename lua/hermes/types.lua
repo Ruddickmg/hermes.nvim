@@ -121,6 +121,13 @@
 ---@field additional_directories? string[] Additional workspace roots for the session (requires agent capability)
 ---@field mcp_servers? McpServer[] Array of MCP server configurations
 ---@field system_prompt? SystemPrompt Client-provided system-level instructions (requires agent capability)
+---@field options? SetConfigOptionConfig[] Initial config option values (requires agent capability)
+
+---@class SessionOptionsQuery
+---Options for querying the config options a session would start with
+---@field cwd? string Working directory for the queried session (defaults to the project root)
+---@field additional_directories? string[] Additional workspace roots (requires agent capability)
+---@field session_id? string Query options for a specific restorable session (requires load, resume, or fork capability)
 
 ---@class ListSessionsOptions
 ---Options for listing sessions
@@ -582,6 +589,7 @@
 ---@field additionalDirectories boolean
 ---@field delete boolean
 ---@field title boolean
+---@field options boolean
 
 ---@class HermesAgentCapabilities
 ---@field loadSession boolean
@@ -697,6 +705,10 @@
 ---@field accounts? HermesAuthenticationAccount[]
 
 ---@alias HermesAuthenticationStatusUpdate HermesAuthenticationStatus
+
+---@class HermesSessionOptions
+---@field configOptions? ConfigOption[] Config options the session would start with
+---@field modes? HermesSessionModes Mode state the session would start with
 -- luacov: enable
 
 -- ============================================================================
@@ -863,6 +875,7 @@ local Autocommand = {
 	SessionMessage = "SessionMessage",
 	SessionMessageChunk = "SessionMessageChunk",
 	SessionModelUpdated = "SessionModelUpdated",
+	SessionOptions = "SessionOptions",
 	SessionResumed = "SessionResumed",
 	SessionsListed = "SessionsListed",
 	SessionTitleUpdated = "SessionTitleUpdated",

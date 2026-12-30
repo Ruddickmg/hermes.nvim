@@ -719,6 +719,18 @@ describe("Hermes API Endpoints (E2E)", function()
 			assert.is_true(ok, "configure_model() should not crash: " .. tostring(err))
 		end)
 
+		it("session_options endpoint callable with opencode", function()
+			local hermes = setup_endpoint_test("opencode")
+
+			local ready = wait_for_ready(hermes, 30000)
+			if not ready then
+				error("Binary should be in READY state")
+			end
+
+			local ok, err = pcall(hermes.session_options, { cwd = "." })
+			assert.is_true(ok, "session_options() should not crash: " .. tostring(err))
+		end)
+
 		it("set_session_title endpoint callable with opencode", function()
 			local hermes = setup_endpoint_test("opencode")
 

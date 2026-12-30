@@ -365,6 +365,10 @@ Options: ~
                      `content` = string[]). Requires agent capability
                      `sessionCapabilities.systemPrompt`; re-send on
                      load/resume (Hermes does not persist it)
+    • options: Initial config option values as an array of `{ id, value }`
+               tables. Requires agent capability
+               `sessionCapabilities.options`; the setup response supplies
+               the authoritative values
     • cancel: Cancel session(s) before deleting them (default: true,
               delete_session only)
 
@@ -441,6 +445,7 @@ Autocommands triggered: ~
 *hermes.set_speed()*                        Set session speed (boolean or value ID)
 *hermes.speeds()*                           List speed config options
 *hermes.config_options()*                   List all configuration options
+*hermes.session_options()*                  Query starting config options and modes
 *hermes.set_config_option()*                Set any configuration option
 *hermes.set_session_title()*                Set session title
 
@@ -493,6 +498,19 @@ updated ConfigOption.
 config_options() takes a session ID and fires an autocommand with the
 configuration options for that session.
 
+session_options() queries the config options and mode state a session would
+start with, without creating or resuming it. It takes an optional table with
+`cwd` (defaults to the project root), `additional_directories`, and
+`session_id`. It requires `agentCapabilities.sessionCapabilities.options`;
+`additional_directories` requires `sessionCapabilities.additionalDirectories`,
+and `session_id` requires load, resume, or fork support. It fires the
+SessionOptions autocommand with `{ configOptions?, modes? }`.
+
+create_session(), load_session(), and resume_session() accept an `options` array
+of `{ id, value }` tables to set initial config option values. `options` is only
+sent when the agent advertises `sessionCapabilities.options`; the setup response
+supplies the authoritative current values.
+
 set_config_option() takes a session ID and a table with `id` and `value` keys.
 `value` is a string for select options and a boolean for boolean options.
 
@@ -529,8 +547,8 @@ Example: >
 Autocommands triggered: ~
     ModeUpdated, Modes, SessionModelUpdated, Models, ModelConfigurations,
     ModelConfigurationUpdated, ThoughtLevelUpdated, ThoughtLevels,
-    SpeedUpdated, Speeds, ConfigOptions, ConfigurationUpdated,
-    SessionTitleUpdated
+    SpeedUpdated, Speeds, ConfigOptions, SessionOptions,
+    ConfigurationUpdated, SessionTitleUpdated
 
 -------------------------------------------------------------------------------
 4.10 RESPONDING TO REQUESTS                         *hermes-respond*
@@ -935,6 +953,8 @@ notifications sourced from the agent.
 *SessionMessageChunk*           Streamed content block appended to a message
                                  (subagent sessions)
 *SessionModelUpdated*           Session model updated (set_model())
+*SessionOptions*                Starting config options and modes
+                                 (session_options())
 *SessionResumed*                Session resumed successfully
                                  (resume_session())
 *SessionsListed*                Session list received (list_sessions())

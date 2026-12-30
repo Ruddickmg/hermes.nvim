@@ -15,6 +15,7 @@ pub mod logout;
 pub mod model_configurations;
 pub mod models;
 pub mod modes;
+pub mod session_options;
 pub mod set_mode;
 pub mod set_model;
 pub mod set_session_title;

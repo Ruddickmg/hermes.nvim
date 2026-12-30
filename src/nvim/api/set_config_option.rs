@@ -1,4 +1,4 @@
-use agent_client_protocol::v1::schema::SessionConfigOptionValue;
+use agent_client_protocol::v1::schema::{InitialSessionConfigOption, SessionConfigOptionValue};
 use nvim_oxi::{
     Dictionary, Object, ObjectKind,
     conversion::{Error as ConversionError, FromObject},
@@ -9,6 +9,7 @@ use tracing::error;
 use crate::{
     acp::{Result, error::Error as AcpError},
     api::Api,
+    nvim::state::agent::AgentInfo,
 };
 
 /// Tuple for two positional arguments: (session_id, config)
@@ -89,21 +90,27 @@ impl Poppable for SetConfigOptionConfig {
     }
 }
 
+impl From<SetConfigOptionConfig> for Object {
+    fn from(config: SetConfigOptionConfig) -> Self {
+        let mut dict = Dictionary::new();
+        dict.insert("id", config.id);
+        dict.insert(
+            "value",
+            match config.value {
+                ConfigOptionValue::ValueId(id) => Object::from(id),
+                ConfigOptionValue::Boolean(boolean) => Object::from(boolean),
+            },
+        );
+        Object::from(dict)
+    }
+}
+
 impl nvim_oxi::lua::Pushable for SetConfigOptionConfig {
     unsafe fn push(
         self,
         lua_state: *mut nvim_oxi::lua::ffi::State,
     ) -> std::result::Result<i32, nvim_oxi::lua::Error> {
-        let mut dict = Dictionary::new();
-        dict.insert("id", self.id);
-        dict.insert(
-            "value",
-            match self.value {
-                ConfigOptionValue::ValueId(id) => Object::from(id),
-                ConfigOptionValue::Boolean(boolean) => Object::from(boolean),
-            },
-        );
-        unsafe { Object::from(dict).push(lua_state) }
+        unsafe { Object::from(self).push(lua_state) }
     }
 }
 
@@ -114,6 +121,61 @@ impl Default for SetConfigOptionConfig {
             value: ConfigOptionValue::ValueId(String::new()),
         }
     }
+}
+
+impl From<SetConfigOptionConfig> for InitialSessionConfigOption {
+    fn from(config: SetConfigOptionConfig) -> Self {
+        Self::new(config.id, SessionConfigOptionValue::from(config.value))
+    }
+}
+
+/// Parse a Lua array of `{ id, value }` config tables into initial config options.
+pub fn parse_initial_config_options(obj: Object) -> Option<Vec<SetConfigOptionConfig>> {
+    if obj.kind() != ObjectKind::Array {
+        error!("'options' must be an array of config tables");
+        return None;
+    }
+    let array = unsafe { obj.into_array_unchecked() };
+    array
+        .into_iter()
+        .map(SetConfigOptionConfig::from_object)
+        .collect::<std::result::Result<Vec<_>, _>>()
+        .inspect_err(|e| error!("Error occurred while parsing options: {:?}", e))
+        .ok()
+}
+
+/// Convert Lua-supplied initial config options for a session setup request.
+///
+/// Per the `session-options` RFD, clients must not send `configOptions` unless
+/// the agent advertises `sessionCapabilities.options`, and malformed entries or
+/// duplicate IDs must be caught before reaching the agent.
+pub fn into_initial_config_options(
+    config_options: Vec<SetConfigOptionConfig>,
+    agent_info: &AgentInfo,
+) -> Result<Vec<InitialSessionConfigOption>> {
+    if config_options.is_empty() {
+        return Ok(Vec::new());
+    }
+    if !agent_info.can_get_session_options() {
+        return Err(AcpError::Unsupported("session/options".to_string()));
+    }
+
+    let mut ids = std::collections::HashSet::new();
+    for option in &config_options {
+        if option.id.is_empty() {
+            return Err(AcpError::InvalidInput(
+                "Invalid options argument: 'id' must not be empty".to_string(),
+            ));
+        }
+        if !ids.insert(option.id.as_str()) {
+            return Err(AcpError::InvalidInput(format!(
+                "Invalid options argument: duplicate option id '{}'",
+                option.id
+            )));
+        }
+    }
+
+    Ok(config_options.into_iter().map(Into::into).collect())
 }
 
 impl Api {
@@ -291,5 +353,106 @@ mod tests {
         let json = serde_json::to_value(&option).expect("serialization should succeed");
 
         assert_eq!(json["currentValue"], serde_json::json!(false));
+    }
+
+    fn agent_with_options_capability(enabled: bool) -> AgentInfo {
+        use crate::acp::connection::Assistant;
+        use agent_client_protocol::schema::ProtocolVersion;
+        use agent_client_protocol::v1::schema::{
+            AgentCapabilities, InitializeResponse, SessionCapabilities, SessionOptionsCapabilities,
+        };
+
+        let agent = Assistant::CustomStdio {
+            name: "opencode".to_string(),
+            command: "opencode".to_string(),
+            args: vec!["acp".to_string()],
+        };
+        let session_capabilities = if enabled {
+            SessionCapabilities::new().options(Some(SessionOptionsCapabilities::new()))
+        } else {
+            SessionCapabilities::new()
+        };
+        let response = InitializeResponse::new(ProtocolVersion::V1).agent_capabilities(
+            AgentCapabilities::new().session_capabilities(session_capabilities),
+        );
+        let mut info = AgentInfo::new();
+        info.add_agent(agent.clone(), response);
+        info.set_agent(agent);
+        info
+    }
+
+    fn config(id: &str, value: ConfigOptionValue) -> SetConfigOptionConfig {
+        SetConfigOptionConfig {
+            id: id.to_string(),
+            value,
+        }
+    }
+
+    #[test]
+    fn initial_config_options_empty_without_capability_is_allowed() {
+        let info = agent_with_options_capability(false);
+        assert_eq!(
+            into_initial_config_options(vec![], &info).unwrap(),
+            Vec::<InitialSessionConfigOption>::new()
+        );
+    }
+
+    #[test]
+    fn initial_config_options_without_capability_is_unsupported() {
+        let info = agent_with_options_capability(false);
+        let result = into_initial_config_options(
+            vec![config(
+                "model",
+                ConfigOptionValue::ValueId("sonnet".to_string()),
+            )],
+            &info,
+        );
+        assert!(
+            matches!(result, Err(AcpError::Unsupported(feature)) if feature == "session/options")
+        );
+    }
+
+    #[test]
+    fn initial_config_options_rejects_empty_id() {
+        let info = agent_with_options_capability(true);
+        let result = into_initial_config_options(
+            vec![config("", ConfigOptionValue::ValueId("sonnet".to_string()))],
+            &info,
+        );
+        assert!(matches!(result, Err(AcpError::InvalidInput(_))));
+    }
+
+    #[test]
+    fn initial_config_options_rejects_duplicate_ids() {
+        let info = agent_with_options_capability(true);
+        let result = into_initial_config_options(
+            vec![
+                config("model", ConfigOptionValue::ValueId("sonnet".to_string())),
+                config("model", ConfigOptionValue::ValueId("opus".to_string())),
+            ],
+            &info,
+        );
+        assert!(matches!(result, Err(AcpError::InvalidInput(_))));
+    }
+
+    #[test]
+    fn initial_config_options_converts_to_schema_options() {
+        let info = agent_with_options_capability(true);
+        let result = into_initial_config_options(
+            vec![
+                config("model", ConfigOptionValue::ValueId("sonnet".to_string())),
+                config("brave_mode", ConfigOptionValue::Boolean(true)),
+            ],
+            &info,
+        )
+        .unwrap();
+
+        assert_eq!(
+            serde_json::to_value(result).unwrap(),
+            serde_json::json!([
+                { "configId": "model", "value": "sonnet" },
+                { "configId": "brave_mode", "value": true, "type": "boolean" }
+            ])
+        );
     }
 }

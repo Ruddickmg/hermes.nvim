@@ -7,15 +7,17 @@ use agent_client_protocol::v1::schema::{
     CloseSessionResponse, CompactionSummaryChunk, CompactionUpdate,
     CompleteElicitationNotification, CreateElicitationRequest, CreateTerminalRequest,
     DeleteSessionResponse, ExtResponse, Implementation, InitializeRequest, InitializeResponse,
-    ListSessionsResponse, LoadSessionResponse, McpCapabilities, NewSessionResponse, Notice,
-    PermissionOption, PermissionOptionId, PermissionOptionKind, PromptCapabilities,
-    ReadTextFileRequest, ReleaseTerminalRequest, RequestPermissionRequest, ResumeSessionResponse,
+    ListSessionsResponse, LoadSessionRequest, LoadSessionResponse, McpCapabilities,
+    NewSessionRequest, NewSessionResponse, Notice, PermissionOption, PermissionOptionId,
+    PermissionOptionKind, PromptCapabilities, ReadTextFileRequest, ReleaseTerminalRequest,
+    RequestPermissionRequest, ResumeSessionRequest, ResumeSessionResponse,
     SessionAdditionalDirectoriesCapabilities, SessionCapabilities, SessionCloseCapabilities,
     SessionDeleteCapabilities, SessionForkCapabilities, SessionId, SessionInfo,
-    SessionListCapabilities, SessionNotification, SessionResumeCapabilities,
-    SetSessionConfigOptionRequest, SetSessionConfigOptionResponse, SetSessionModeResponse,
-    SetSessionTitleRequest, SetSessionTitleResponse, TerminalOutputRequest, ToolCallId,
-    ToolCallUpdate, ToolCallUpdateFields, WaitForTerminalExitRequest, WriteTextFileRequest,
+    SessionListCapabilities, SessionNotification, SessionOptionsRequest, SessionOptionsResponse,
+    SessionResumeCapabilities, SetSessionConfigOptionRequest, SetSessionConfigOptionResponse,
+    SetSessionModeResponse, SetSessionTitleRequest, SetSessionTitleResponse, TerminalOutputRequest,
+    ToolCallId, ToolCallUpdate, ToolCallUpdateFields, WaitForTerminalExitRequest,
+    WriteTextFileRequest,
 };
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -53,6 +55,16 @@ pub struct MockConfig {
     pub sessions: HashMap<SessionId, SessionInfo>,
     /// Optional override for auth/status response
     pub authentication_status_response: Option<AuthStatusResponse>,
+    /// Optional override for session/options response
+    pub session_options_response: Option<SessionOptionsResponse>,
+    /// The SessionOptionsRequest most recently received (None = not yet received)
+    pub session_options_request: Option<SessionOptionsRequest>,
+    /// The NewSessionRequest most recently received (None = not yet received)
+    pub new_session_request: Option<NewSessionRequest>,
+    /// The LoadSessionRequest most recently received (None = not yet received)
+    pub load_session_request: Option<LoadSessionRequest>,
+    /// The ResumeSessionRequest most recently received (None = not yet received)
+    pub resume_session_request: Option<ResumeSessionRequest>,
     /// Optional authentication status update notification to send during prompt (None = skip)
     pub authentication_status_update_notification: Option<AuthStatusUpdateNotification>,
     /// Global timeout for all agent methods
@@ -143,6 +155,11 @@ impl Default for MockConfig {
             ext_response: None,
             sessions: HashMap::new(),
             authentication_status_response: None,
+            session_options_response: None,
+            session_options_request: None,
+            new_session_request: None,
+            load_session_request: None,
+            resume_session_request: None,
             authentication_status_update_notification: None,
             timeout: Duration::from_secs(30),
             create_terminal_request: None,

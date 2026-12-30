@@ -8,7 +8,14 @@ use tracing::error;
 
 use crate::{
     acp::{Result, error::Error},
-    api::{Api, mcp_servers::parse_mcp_servers, system_prompt::SystemPromptConfig},
+    api::{
+        Api,
+        mcp_servers::parse_mcp_servers,
+        set_config_option::{
+            SetConfigOptionConfig, into_initial_config_options, parse_initial_config_options,
+        },
+        system_prompt::SystemPromptConfig,
+    },
 };
 
 #[derive(Debug, Clone, Default)]
@@ -17,6 +24,7 @@ pub struct ResumeSessionConfig {
     pub additional_directories: Option<Vec<PathBuf>>,
     pub mcp_servers: Vec<agent_client_protocol::v1::schema::McpServer>,
     pub system_prompt: Option<SystemPromptConfig>,
+    pub config_options: Vec<SetConfigOptionConfig>,
 }
 
 impl FromObject for ResumeSessionConfig {
@@ -65,11 +73,18 @@ impl FromObject for ResumeSessionConfig {
                 .ok()
         });
 
+        let config_options = dict
+            .get("options")
+            .cloned()
+            .and_then(parse_initial_config_options)
+            .unwrap_or_default();
+
         Ok(Self {
             cwd,
             additional_directories,
             mcp_servers,
             system_prompt,
+            config_options,
         })
     }
 }
@@ -109,6 +124,10 @@ impl Pushable for ResumeSessionConfig {
         if let Some(system_prompt) = self.system_prompt {
             dict.insert("system_prompt", system_prompt);
         }
+        if !self.config_options.is_empty() {
+            let arr: nvim_oxi::Array = self.config_options.into_iter().collect();
+            dict.insert("options", arr);
+        }
         unsafe { Object::from(dict).push(lua_state) }
     }
 }
@@ -139,6 +158,7 @@ impl Api {
             .await
             .remove_subagent_subtree(&subagent_root);
 
+        let initial_options = into_initial_config_options(config.config_options, &agent_info)?;
         let mut request = agent_client_protocol::v1::schema::ResumeSessionRequest::new(
             agent_client_protocol::v1::schema::SessionId::from(session_id),
             config.cwd.unwrap_or(project_root),
@@ -155,6 +175,9 @@ impl Api {
             }
         }
         request = request.mcp_servers(config.mcp_servers);
+        if !initial_options.is_empty() {
+            request = request.config_options(initial_options);
+        }
 
         let connection_manager = self.connection_manager.lock().await;
         let connection = connection_manager
@@ -188,6 +211,7 @@ mod tests {
                 additional_directories: None,
                 mcp_servers: Vec::new(),
                 system_prompt: None,
+                config_options: vec![],
             }
         }
     }
@@ -199,6 +223,7 @@ mod tests {
                 additional_directories: None,
                 mcp_servers: Vec::new(),
                 system_prompt: None,
+                config_options: vec![],
             }
         } else {
             ResumeSessionConfig::default_with_root()
@@ -231,6 +256,7 @@ mod tests {
             additional_directories: None,
             mcp_servers: vec![],
             system_prompt: None,
+            config_options: vec![],
         };
         assert_eq!(config.cwd, Some(PathBuf::from("/project")));
         assert!(config.mcp_servers.is_empty());
@@ -243,6 +269,7 @@ mod tests {
             additional_directories: None,
             mcp_servers: vec![],
             system_prompt: None,
+            config_options: vec![],
         };
         assert!(config.cwd.is_none());
         assert!(config.mcp_servers.is_empty());
@@ -298,6 +325,24 @@ mod tests {
             sp.content,
             vec!["Be helpful".to_string(), "Be brief".to_string()]
         );
+    }
+
+    #[test]
+    fn test_from_object_with_options() {
+        let mut entry = Dictionary::new();
+        entry.insert("id", "model");
+        entry.insert("value", "claude-sonnet");
+        let mut dict = Dictionary::new();
+        dict.insert("cwd", "/tmp/test");
+        dict.insert(
+            "options",
+            vec![entry].into_iter().collect::<nvim_oxi::Array>(),
+        );
+
+        let config = ResumeSessionConfig::from_object(Object::from(dict)).unwrap();
+
+        assert_eq!(config.config_options.len(), 1);
+        assert_eq!(config.config_options[0].id, "model");
     }
 
     #[test]
