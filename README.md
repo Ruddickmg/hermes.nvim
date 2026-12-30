@@ -3128,9 +3128,6 @@ cargo build --release
 ## 📋 TODO:
 
 -- functionality
-- [x] [speed-config-category](https://agentclientprotocol.com/rfds/speed-config-category)
-- [ ] [Agent Authentication State Query](https://agentclientprotocol.com/rfds/get-auth-state)
-- [x] [session-set-title](https://agentclientprotocol.com/rfds/session-set-title)
 - [ ] [session-options](https://agentclientprotocol.com/rfds/session-options)
 - [ ] Support "unstable"/proposed ACP methods
   - [ ] [Fork sessions](https://agentclientprotocol.com/rfds/session-fork)
