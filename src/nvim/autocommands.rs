@@ -83,6 +83,7 @@ pub enum Commands {
     Speeds,
     ThoughtLevels,
     ConfigOptions,
+    SessionOptions,
 
     // Agent registry
     AgentList,
@@ -172,6 +173,7 @@ impl TryFrom<&str> for Commands {
             "Speeds" => Ok(Commands::Speeds),
             "ThoughtLevels" => Ok(Commands::ThoughtLevels),
             "ConfigOptions" => Ok(Commands::ConfigOptions),
+            "SessionOptions" => Ok(Commands::SessionOptions),
 
             // Agent registry
             "AgentList" => Ok(Commands::AgentList),
@@ -337,6 +339,19 @@ mod tests {
             format!("{}", Commands::SessionTitleUpdated),
             "SessionTitleUpdated"
         );
+    }
+
+    #[test]
+    fn test_commands_session_options_try_from() {
+        assert_eq!(
+            Commands::try_from("SessionOptions").unwrap(),
+            Commands::SessionOptions
+        );
+    }
+
+    #[test]
+    fn test_commands_session_options_display() {
+        assert_eq!(format!("{}", Commands::SessionOptions), "SessionOptions");
     }
 
     #[test]

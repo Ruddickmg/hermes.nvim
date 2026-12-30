@@ -17,7 +17,8 @@ use agent_client_protocol::v1::schema::{
     AuthStatusRequest, AuthenticateRequest, CancelNotification, CloseSessionRequest,
     DeleteSessionRequest, ForkSessionRequest, InitializeRequest, ListSessionsRequest,
     LoadSessionRequest, LogoutRequest, NewSessionRequest, PromptRequest, ResumeSessionRequest,
-    SetSessionConfigOptionRequest, SetSessionModeRequest, SetSessionTitleRequest,
+    SessionOptionsRequest, SetSessionConfigOptionRequest, SetSessionModeRequest,
+    SetSessionTitleRequest,
 };
 use async_channel::Sender;
 pub use manager::*;
@@ -43,6 +44,7 @@ pub enum UserRequest {
     Logout(LogoutRequest),
     AuthenticationStatus(AuthStatusRequest),
     SetSessionTitle(SetSessionTitleRequest),
+    SessionOptions(SessionOptionsRequest),
 }
 
 #[derive(Debug)]
@@ -207,6 +209,12 @@ impl Connection {
     #[tracing::instrument(level = "trace", skip(self))]
     pub async fn set_session_title(&self, request: SetSessionTitleRequest) -> Result<()> {
         self.send(UserRequest::SetSessionTitle(request)).await?;
+        Ok(())
+    }
+
+    #[tracing::instrument(level = "trace", skip(self))]
+    pub async fn session_options(&self, request: SessionOptionsRequest) -> Result<()> {
+        self.send(UserRequest::SessionOptions(request)).await?;
         Ok(())
     }
 

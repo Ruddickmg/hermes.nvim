@@ -5,7 +5,7 @@ use agent_client_protocol::v1::schema::{
     AuthStatusResponse, AuthenticateResponse, CloseSessionResponse, DeleteSessionResponse,
     ExtResponse, ForkSessionResponse, InitializeResponse, ListSessionsResponse,
     LoadSessionResponse, LogoutResponse, NewSessionResponse, PromptResponse, ResumeSessionResponse,
-    SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory,
+    SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory, SessionOptionsResponse,
     SetSessionConfigOptionResponse, SetSessionModeResponse, SetSessionTitleResponse,
 };
 use async_channel::bounded;
@@ -60,6 +60,7 @@ impl Handler {
                     "additionalDirectories": info.agent_capabilities.session_capabilities.additional_directories.is_some(),
                     "delete": info.agent_capabilities.session_capabilities.delete.is_some(),
                     "title": info.agent_capabilities.session_capabilities.title.is_some(),
+                    "options": info.agent_capabilities.session_capabilities.options.is_some(),
                 },
                 "auth": {
                     "logout": info.agent_capabilities.auth.logout.is_some(),
@@ -118,6 +119,12 @@ impl Handler {
             inner: response,
         };
         self.execute_autocommand(Commands::SessionTitleUpdated, data)
+            .await
+    }
+
+    #[instrument(level = "trace", skip(self))]
+    pub async fn session_options(&self, response: SessionOptionsResponse) -> Result<(), Error> {
+        self.execute_autocommand(Commands::SessionOptions, response)
             .await
     }
 

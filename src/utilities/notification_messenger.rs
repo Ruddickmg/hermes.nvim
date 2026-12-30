@@ -2,6 +2,7 @@ use crate::acp::{Result, error::Error};
 use crate::utilities::{LogLevel, exec_autocmd};
 use crossbeam_channel::{Sender, bounded};
 use nvim_oxi::libuv::AsyncHandle;
+use nvim_oxi::mlua;
 use nvim_oxi::{Array, Dictionary, Object, api};
 use std::ptr;
 use std::sync::Arc;
@@ -249,10 +250,10 @@ impl NotificationMessenger {
     }
 }
 
-/// Check whether Neovim supports `messagesopt` (available since 0.12)
 pub fn messagesopt_exists() -> bool {
-    api::call_function::<(String,), i32>("exists", ("+messagesopt".to_string(),))
-        .map(|result| result == 1)
+    mlua::lua()
+        .load("return vim.fn.exists('+messagesopt') == 1")
+        .eval::<bool>()
         .unwrap_or(false)
 }
 

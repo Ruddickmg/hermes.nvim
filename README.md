@@ -512,6 +512,10 @@ hermes.create_session({
       "Focus on security, correctness, and performance.",
     },
   },
+  options = { -- initial config option values (requires agent capability)
+    { id = "model", value = "claude-sonnet" },
+    { id = "brave_mode", value = true },
+  },
   mcp_servers = {
   { -- Http or Sse MCP server definition
     type = McpServerType.http, -- or "sse"
@@ -537,6 +541,8 @@ hermes.create_session({
 ```
 
 `system_prompt` can also be passed to `load_session()` and `resume_session()` (re-send it on load/resume; Hermes does not persist it). It is only sent when the connected agent advertises `sessionCapabilities.systemPrompt`.
+
+`options` can be passed to `create_session()`, `load_session()`, and `resume_session()` to set initial config option values, e.g. `options = { { id = "model", value = "claude-sonnet" }, { id = "brave_mode", value = true } }`. It is only sent when the connected agent advertises `sessionCapabilities.options`; the agent's setup response supplies the authoritative current values.
 
 > **Triggers:** [SessionCreated](#sessioncreated) autocommand upon completion.
 
@@ -564,6 +570,10 @@ hermes.load_session(session_id, {
       "You are a code review specialist.",
       "Focus on security, correctness, and performance.",
     },
+  },
+  options = { -- initial config option values (requires agent capability)
+    { id = "model", value = "claude-sonnet" },
+    { id = "brave_mode", value = true },
   },
   mcp_servers = {
     { -- Http or Sse MCP server definition
@@ -628,6 +638,10 @@ hermes.resume_session(session_id, {
       "You are a code review specialist.",
       "Focus on security, correctness, and performance.",
     },
+  },
+  options = { -- initial config option values (requires agent capability)
+    { id = "model", value = "claude-sonnet" },
+    { id = "brave_mode", value = true },
   },
   mcp_servers = {
     { -- Http or Sse MCP server definition
@@ -1128,6 +1142,39 @@ vim.api.nvim_create_autocmd("User", {
 
 > **Triggers:** [ConfigOptions](#configoptions) autocommand with the array of all
 > configuration options.
+
+### 🔎 Session options (**Optional**)
+
+Query the config options and mode state a session would start with, without creating or resuming it.
+
+```lua
+local hermes = require("hermes")
+local Autocommand = hermes.Autocommand
+
+-- call signature (all fields optional)
+hermes.session_options({
+  cwd = ".",
+  additional_directories = {},
+  session_id = nil, -- query options for a restorable session
+})
+
+-- example
+vim.api.nvim_create_autocmd("User", {
+  group = "hermes",
+  pattern = Autocommand.SessionOptions,
+  callback = function(args)
+    ---@type HermesSessionOptions
+    local options = args.data
+    if options.configOptions then
+      for _, option in ipairs(options.configOptions) do
+        print(option.name .. " (" .. option.type .. ") = " .. tostring(option.currentValue))
+      end
+    end
+  end,
+})
+```
+
+> **Triggers:** [SessionOptions](#sessionoptions) autocommand with the snapshot returned by the agent.
 
 ### ⚙️ Set config option (**Optional**)
 
@@ -1973,7 +2020,8 @@ Below is a list of all autocommands and their associated data (passed to the cal
       "close": "boolean",
       "additionalDirectories": "boolean",
       "delete": "boolean",
-      "title": "boolean"
+      "title": "boolean",
+      "options": "boolean"
     },
     "auth": {
       "logout": "boolean"
@@ -2496,6 +2544,18 @@ Below is a list of all autocommands and their associated data (passed to the cal
   "name": "string",
   "description": "string (optional)",
   "group": "string (optional)"
+}</code></pre></td>
+    </tr>
+    <tr id="sessionoptions">
+      <td><code>SessionOptions</code></td>
+      <td>Config options and modes a session would start with</td>
+      <td>⚡ <a href="#-session-options-optional">session_options()</a></td>
+      <td><pre><code class="language-json">{
+  "configOptions": [ ... ], // optional
+  "modes": {                // optional
+    "currentModeId": "string",
+    "availableModes": [ ... ]
+  }
 }</code></pre></td>
     </tr>
     <tr id="sessionresumed">
@@ -3128,10 +3188,6 @@ cargo build --release
 ## 📋 TODO:
 
 -- functionality
-- [x] [speed-config-category](https://agentclientprotocol.com/rfds/speed-config-category)
-- [ ] [Agent Authentication State Query](https://agentclientprotocol.com/rfds/get-auth-state)
-- [x] [session-set-title](https://agentclientprotocol.com/rfds/session-set-title)
-- [ ] [session-options](https://agentclientprotocol.com/rfds/session-options)
 - [ ] Support "unstable"/proposed ACP methods
   - [ ] [Fork sessions](https://agentclientprotocol.com/rfds/session-fork)
   - [ ] [Agent Extensions via ACP Proxies](https://agentclientprotocol.com/rfds/proxy-chains)

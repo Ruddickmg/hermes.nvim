@@ -19,6 +19,7 @@ pub mod modes;
 pub mod prompt;
 pub mod respond;
 pub mod resume_session;
+pub mod session_options;
 pub mod set_config_option;
 pub mod set_mode;
 pub mod set_model;
@@ -51,6 +52,7 @@ use nvim_oxi::{
 pub use prompt::*;
 pub use respond::*;
 pub use resume_session::*;
+pub use session_options::*;
 pub use set_config_option::*;
 pub use set_mode::*;
 pub use set_model::*;
@@ -205,6 +207,14 @@ impl Hermes {
         })
     }
 
+    fn session_options_method(&self) -> Object {
+        self.api_method(
+            |api: Rc<RefCell<Api>>, args: SessionOptionsQueryArgs| async move {
+                api.try_borrow()?.session_options(args).await
+            },
+        )
+    }
+
     fn set_config_option_method(&self) -> Object {
         self.api_method(
             |api: Rc<RefCell<Api>>, args: SetConfigOptionArgs| async move {
@@ -319,6 +329,7 @@ impl From<Hermes> for Dictionary {
             ("logout", hermes.logout_method()),
             ("resume_session", hermes.resume_session_method()),
             ("config_options", hermes.config_options_method()),
+            ("session_options", hermes.session_options_method()),
             ("set_config_option", hermes.set_config_option_method()),
             ("modes", hermes.modes_method()),
             ("models", hermes.models_method()),

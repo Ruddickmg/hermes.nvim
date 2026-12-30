@@ -7,7 +7,14 @@ use nvim_oxi::{
 use std::path::PathBuf;
 use tracing::error;
 
-use crate::api::{Api, mcp_servers::parse_mcp_servers, system_prompt::SystemPromptConfig};
+use crate::api::{
+    Api,
+    mcp_servers::parse_mcp_servers,
+    set_config_option::{
+        SetConfigOptionConfig, into_initial_config_options, parse_initial_config_options,
+    },
+    system_prompt::SystemPromptConfig,
+};
 
 #[derive(Debug, Clone)]
 pub enum CreateSessionArgs {
@@ -17,6 +24,7 @@ pub enum CreateSessionArgs {
         additional_directories: Option<Vec<PathBuf>>,
         mcp_servers: Option<Vec<McpServer>>,
         system_prompt: Option<SystemPromptConfig>,
+        config_options: Vec<SetConfigOptionConfig>,
     },
 }
 
@@ -69,11 +77,18 @@ impl FromObject for CreateSessionArgs {
                 .ok()
         });
 
+        let config_options = dict
+            .get("options")
+            .cloned()
+            .and_then(parse_initial_config_options)
+            .unwrap_or_default();
+
         Ok(Self::Configuration {
             cwd,
             additional_directories,
             mcp_servers,
             system_prompt,
+            config_options,
         })
     }
 }
@@ -104,6 +119,7 @@ impl Pushable for CreateSessionArgs {
                 additional_directories,
                 mcp_servers,
                 system_prompt,
+                config_options,
             } => {
                 let mut dict = Dictionary::new();
                 if let Some(cwd) = cwd {
@@ -118,6 +134,10 @@ impl Pushable for CreateSessionArgs {
                 }
                 if let Some(system_prompt) = system_prompt {
                     dict.insert("system_prompt", system_prompt);
+                }
+                if !config_options.is_empty() {
+                    let arr: nvim_oxi::Array = config_options.into_iter().collect();
+                    dict.insert("options", arr);
                 }
                 if let Some(servers) = mcp_servers {
                     let array = servers
@@ -208,15 +228,17 @@ impl Api {
         let can_connect_over_http = agent_info.can_connect_to_mcp_over_http();
         let can_connect_over_sse = agent_info.can_connect_to_mcp_over_sse();
 
-        let request = match session {
-            CreateSessionArgs::Default => {
-                agent_client_protocol::v1::schema::NewSessionRequest::new(project_root)
-            }
+        let (mut request, config_options) = match session {
+            CreateSessionArgs::Default => (
+                agent_client_protocol::v1::schema::NewSessionRequest::new(project_root),
+                Vec::new(),
+            ),
             CreateSessionArgs::Configuration {
                 cwd,
                 additional_directories,
                 mcp_servers,
                 system_prompt,
+                config_options,
             } => {
                 let mut req = agent_client_protocol::v1::schema::NewSessionRequest::new(
                     cwd.unwrap_or(project_root),
@@ -231,7 +253,7 @@ impl Api {
                         );
                     }
                 }
-                req.mcp_servers(
+                req = req.mcp_servers(
                     mcp_servers
                         .unwrap_or_default()
                         .into_iter()
@@ -241,9 +263,15 @@ impl Api {
                             _ => true,
                         })
                         .collect(),
-                )
+                );
+                (req, config_options)
             }
         };
+
+        let initial_options = into_initial_config_options(config_options, &agent_info)?;
+        if !initial_options.is_empty() {
+            request = request.config_options(initial_options);
+        }
 
         let connection_manager = self.connection_manager.lock().await;
         let connection = connection_manager
@@ -862,6 +890,7 @@ mod session_args_tests {
             additional_directories: Some(vec![PathBuf::from("src")]),
             mcp_servers: None,
             system_prompt: None,
+            config_options: vec![],
         };
         // Verify the struct can be constructed with additional_directories
         match args {
@@ -870,6 +899,47 @@ mod session_args_tests {
                 ..
             } => {
                 assert_eq!(additional_directories, Some(vec![PathBuf::from("src")]));
+            }
+            _ => panic!("Expected Configuration variant"),
+        }
+    }
+
+    #[test]
+    fn test_from_object_with_options() {
+        let mut entry = Dictionary::new();
+        entry.insert("id", "model");
+        entry.insert("value", "claude-sonnet");
+        let mut bool_entry = Dictionary::new();
+        bool_entry.insert("id", "brave_mode");
+        bool_entry.insert("value", true);
+        let options = vec![entry, bool_entry]
+            .into_iter()
+            .collect::<nvim_oxi::Array>();
+
+        let mut dict = Dictionary::new();
+        dict.insert("options", options);
+        let args = CreateSessionArgs::from_object(Object::from(dict)).unwrap();
+
+        match args {
+            CreateSessionArgs::Configuration { config_options, .. } => {
+                assert_eq!(
+                    config_options
+                        .into_iter()
+                        .map(|o| (o.id, o.value))
+                        .collect::<Vec<_>>(),
+                    vec![
+                        (
+                            "model".to_string(),
+                            crate::api::set_config_option::ConfigOptionValue::ValueId(
+                                "claude-sonnet".to_string()
+                            )
+                        ),
+                        (
+                            "brave_mode".to_string(),
+                            crate::api::set_config_option::ConfigOptionValue::Boolean(true)
+                        ),
+                    ]
+                );
             }
             _ => panic!("Expected Configuration variant"),
         }
