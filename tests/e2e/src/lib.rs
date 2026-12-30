@@ -25,6 +25,7 @@ pub mod opencode;
 pub mod prompt;
 pub mod response;
 pub mod session;
+pub mod set_session_title;
 pub mod setup;
 pub mod speed;
 pub mod subagents;

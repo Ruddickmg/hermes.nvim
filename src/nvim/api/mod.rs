@@ -22,6 +22,7 @@ pub mod resume_session;
 pub mod set_config_option;
 pub mod set_mode;
 pub mod set_model;
+pub mod set_session_title;
 pub mod set_speed;
 pub mod set_thought_level;
 pub mod setup;
@@ -53,6 +54,7 @@ pub use resume_session::*;
 pub use set_config_option::*;
 pub use set_mode::*;
 pub use set_model::*;
+pub use set_session_title::*;
 pub use set_speed::*;
 pub use set_thought_level::*;
 pub use setup::*;
@@ -275,6 +277,14 @@ impl Hermes {
         })
     }
 
+    fn set_session_title_method(&self) -> Object {
+        self.api_method(
+            |api: Rc<RefCell<Api>>, args: SetSessionTitleArgs| async move {
+                api.try_borrow()?.set_session_title(args).await
+            },
+        )
+    }
+
     fn setup_method(&self) -> Object {
         self.api_method(|api: Rc<RefCell<Api>>, args: SetupArgs| async move {
             api.try_borrow()?.setup(args).await
@@ -325,6 +335,7 @@ impl From<Hermes> for Dictionary {
             ("set_thought_level", hermes.set_thought_level_method()),
             ("speeds", hermes.speeds_method()),
             ("set_speed", hermes.set_speed_method()),
+            ("set_session_title", hermes.set_session_title_method()),
             ("setup", hermes.setup_method()),
             ("prompt", hermes.prompt_method()),
             ("respond", hermes.respond_method()),

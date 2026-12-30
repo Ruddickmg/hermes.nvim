@@ -193,6 +193,14 @@ impl AgentInfo {
         self.notify_user(allowed, "authentication status")
     }
 
+    pub fn can_set_session_title(&self) -> bool {
+        let allowed = self
+            .get_capabilities()
+            .map(|capabilities| capabilities.session_capabilities.title.is_some())
+            .unwrap_or(false);
+        self.notify_user(allowed, "setting session titles")
+    }
+
     pub fn needs_local_history(&self, store_history: bool) -> bool {
         store_history && !self.can_load_session() && self.can_resume_sessions()
     }
@@ -206,7 +214,7 @@ mod tests {
         AgentCapabilities, AuthMethodTerminal, McpCapabilities, PromptCapabilities,
         SessionAdditionalDirectoriesCapabilities, SessionCapabilities, SessionDeleteCapabilities,
         SessionForkCapabilities, SessionListCapabilities, SessionResumeCapabilities,
-        SessionSystemPromptCapabilities,
+        SessionSystemPromptCapabilities, SessionTitleCapabilities,
     };
     use pretty_assertions::assert_eq;
 
@@ -640,6 +648,34 @@ mod tests {
         info.add_agent(agent.clone(), response_with_authentication_status(true));
         info.set_agent(agent);
         assert!(info.can_get_authentication_status());
+    }
+
+    fn response_with_session_title(enabled: bool) -> InitializeResponse {
+        let capabilities = if enabled {
+            SessionCapabilities::new().title(Some(SessionTitleCapabilities::new()))
+        } else {
+            SessionCapabilities::new()
+        };
+        InitializeResponse::new(ProtocolVersion::V1)
+            .agent_capabilities(AgentCapabilities::new().session_capabilities(capabilities))
+    }
+
+    #[test]
+    fn test_can_set_session_title_returns_false_when_disabled() {
+        let mut info = AgentInfo::new();
+        let agent = agent_opencode();
+        info.add_agent(agent.clone(), response_with_session_title(false));
+        info.set_agent(agent);
+        assert!(!info.can_set_session_title());
+    }
+
+    #[test]
+    fn test_can_set_session_title_returns_true_when_enabled() {
+        let mut info = AgentInfo::new();
+        let agent = agent_opencode();
+        info.add_agent(agent.clone(), response_with_session_title(true));
+        info.set_agent(agent);
+        assert!(info.can_set_session_title());
     }
 
     fn create_response_with_additional_directories_enabled() -> InitializeResponse {
