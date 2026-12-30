@@ -1145,7 +1145,7 @@ vim.api.nvim_create_autocmd("User", {
 
 ### 🔎 Session options (**Optional**)
 
-Query the config options and mode state a session would start with, without creating or resuming it. Requires the agent capability `sessionCapabilities.options`. The optional `cwd` defaults to the project root; `additional_directories` requires `sessionCapabilities.additionalDirectories`; `session_id` requires the agent to support loading, resuming, or forking sessions.
+Query the config options and mode state a session would start with, without creating or resuming it.
 
 ```lua
 local hermes = require("hermes")
