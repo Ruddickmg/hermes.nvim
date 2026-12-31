@@ -2,6 +2,7 @@ pub const TIMEOUT_IN_SECONDS: u64 = 30; // seconds
 
 pub mod agents;
 pub mod authenticate;
+pub mod authentication_status;
 pub mod cancellation;
 pub mod compaction;
 pub mod config_options;
@@ -24,7 +25,11 @@ pub mod opencode;
 pub mod prompt;
 pub mod response;
 pub mod session;
+pub mod session_options;
+pub mod set_session_title;
 pub mod setup;
+pub mod speed;
+pub mod subagents;
 pub mod terminal;
 pub mod thought_level;
 pub mod thought_levels;

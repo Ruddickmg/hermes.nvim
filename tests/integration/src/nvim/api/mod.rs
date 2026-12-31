@@ -6,6 +6,7 @@
 //! See request/handler.rs for examples of actual integration tests.
 
 pub mod authenticate;
+pub mod authentication_status;
 pub mod cancel;
 pub mod configure_model;
 pub mod delete_session;
@@ -14,8 +15,11 @@ pub mod logout;
 pub mod model_configurations;
 pub mod models;
 pub mod modes;
+pub mod session_options;
 pub mod set_mode;
 pub mod set_model;
+pub mod set_session_title;
+pub mod speed;
 pub mod thought_levels;
 
 use async_lock::Mutex;

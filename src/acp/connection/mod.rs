@@ -14,10 +14,11 @@ use crate::{
 };
 use agent_client_protocol::RawJsonRpcId;
 use agent_client_protocol::v1::schema::{
-    AuthenticateRequest, CancelNotification, CloseSessionRequest, DeleteSessionRequest,
-    ForkSessionRequest, InitializeRequest, ListSessionsRequest, LoadSessionRequest, LogoutRequest,
-    NewSessionRequest, PromptRequest, ResumeSessionRequest, SetSessionConfigOptionRequest,
-    SetSessionModeRequest,
+    AuthStatusRequest, AuthenticateRequest, CancelNotification, CloseSessionRequest,
+    DeleteSessionRequest, ForkSessionRequest, InitializeRequest, ListSessionsRequest,
+    LoadSessionRequest, LogoutRequest, NewSessionRequest, PromptRequest, ResumeSessionRequest,
+    SessionOptionsRequest, SetSessionConfigOptionRequest, SetSessionModeRequest,
+    SetSessionTitleRequest,
 };
 use async_channel::Sender;
 pub use manager::*;
@@ -41,6 +42,9 @@ pub enum UserRequest {
     CloseSession(CloseSessionRequest),
     DeleteSession(DeleteSessionRequest),
     Logout(LogoutRequest),
+    AuthenticationStatus(AuthStatusRequest),
+    SetSessionTitle(SetSessionTitleRequest),
+    SessionOptions(SessionOptionsRequest),
 }
 
 #[derive(Debug)]
@@ -192,6 +196,25 @@ impl Connection {
     #[tracing::instrument(level = "trace", skip(self))]
     pub async fn logout(&self, request: LogoutRequest) -> Result<()> {
         self.send(UserRequest::Logout(request)).await?;
+        Ok(())
+    }
+
+    #[tracing::instrument(level = "trace", skip(self))]
+    pub async fn authentication_status(&self, request: AuthStatusRequest) -> Result<()> {
+        self.send(UserRequest::AuthenticationStatus(request))
+            .await?;
+        Ok(())
+    }
+
+    #[tracing::instrument(level = "trace", skip(self))]
+    pub async fn set_session_title(&self, request: SetSessionTitleRequest) -> Result<()> {
+        self.send(UserRequest::SetSessionTitle(request)).await?;
+        Ok(())
+    }
+
+    #[tracing::instrument(level = "trace", skip(self))]
+    pub async fn session_options(&self, request: SessionOptionsRequest) -> Result<()> {
+        self.send(UserRequest::SessionOptions(request)).await?;
         Ok(())
     }
 
@@ -421,6 +444,33 @@ mod tests {
                 assert_eq!(received.session_id.0.as_ref(), "test-session");
             } else {
                 panic!("Expected DeleteSession request");
+            }
+        }));
+    }
+
+    #[test]
+    fn test_connection_set_session_title() {
+        use agent_client_protocol::v1::schema::{SessionId, SetSessionTitleRequest};
+        let executor = mock_runtime();
+        let (sender, receiver) = async_channel::bounded(1);
+        let connection = Arc::new(mock_connection(sender));
+
+        let request = SetSessionTitleRequest::new(SessionId::from("test-session"), "New Title");
+
+        smol::block_on(executor.run(async {
+            connection.set_session_title(request).await.unwrap();
+        }));
+
+        drop(connection);
+
+        smol::block_on(executor.run(async {
+            if let Ok(UserRequest::SetSessionTitle(received)) = receiver.recv().await {
+                assert_eq!(
+                    (received.session_id.to_string(), received.title.as_str()),
+                    ("test-session".to_string(), "New Title")
+                );
+            } else {
+                panic!("Expected SetSessionTitle request");
             }
         }));
     }

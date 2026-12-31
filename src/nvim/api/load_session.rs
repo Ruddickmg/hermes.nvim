@@ -11,7 +11,14 @@ use tracing::error;
 
 use crate::{
     acp::{Result, error::Error},
-    api::{Api, mcp_servers::parse_mcp_servers, system_prompt::SystemPromptConfig},
+    api::{
+        Api,
+        mcp_servers::parse_mcp_servers,
+        set_config_option::{
+            SetConfigOptionConfig, into_initial_config_options, parse_initial_config_options,
+        },
+        system_prompt::SystemPromptConfig,
+    },
     utilities::{self},
 };
 
@@ -22,6 +29,7 @@ pub struct LoadSessionConfig {
     pub additional_directories: Option<Vec<PathBuf>>,
     pub mcp_servers: Vec<agent_client_protocol::v1::schema::McpServer>,
     pub system_prompt: Option<SystemPromptConfig>,
+    pub config_options: Vec<SetConfigOptionConfig>,
 }
 
 impl FromObject for LoadSessionConfig {
@@ -71,6 +79,12 @@ impl FromObject for LoadSessionConfig {
                 .ok()
         });
 
+        let config_options = dict
+            .get("options")
+            .cloned()
+            .and_then(parse_initial_config_options)
+            .unwrap_or_default();
+
         let current_directory = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
         let root = utilities::get_project_root(current_directory, vec![".git".to_string()]);
 
@@ -79,6 +93,7 @@ impl FromObject for LoadSessionConfig {
             additional_directories,
             mcp_servers,
             system_prompt,
+            config_options,
         })
     }
 }
@@ -118,6 +133,10 @@ impl Pushable for LoadSessionConfig {
         if let Some(system_prompt) = self.system_prompt {
             dict.insert("system_prompt", system_prompt);
         }
+        if !self.config_options.is_empty() {
+            let arr: nvim_oxi::Array = self.config_options.into_iter().collect();
+            dict.insert("options", arr);
+        }
         unsafe { Object::from(dict).push(lua_state) }
     }
 }
@@ -128,6 +147,7 @@ impl Api {
     #[tracing::instrument(level = "trace", skip(self))]
     pub async fn load_session(&self, (session_id, maybe_config): LoadSessionArgs) -> Result<()> {
         let config = maybe_config.unwrap_or_default();
+        let subagent_root = session_id.clone();
         let state = self.state.lock().await;
         let project_root = state.config.project_root.clone();
         let store_history = state.config.session.store_history;
@@ -140,6 +160,7 @@ impl Api {
             .await
             .ok_or_else(|| Error::Connection("No connection found".to_string()))?;
 
+        let initial_options = into_initial_config_options(config.config_options, &agent_info)?;
         let cwd = config.cwd.unwrap_or(project_root);
         let additional_directories = config.additional_directories.unwrap_or_default();
 
@@ -160,6 +181,9 @@ impl Api {
             }
             if let Some(system_prompt) = system_prompt.clone() {
                 req = req.system_prompt(system_prompt);
+            }
+            if !initial_options.is_empty() {
+                req = req.config_options(initial_options.clone());
             }
             connection
                 .load_session(req.mcp_servers(config.mcp_servers.clone()))
@@ -213,6 +237,9 @@ impl Api {
             if let Some(system_prompt) = system_prompt {
                 req = req.system_prompt(system_prompt);
             }
+            if !initial_options.is_empty() {
+                req = req.config_options(initial_options);
+            }
             connection
                 .resume_session(req.mcp_servers(config.mcp_servers))
                 .await?;
@@ -221,6 +248,12 @@ impl Api {
             Ok(())
         };
         drop(connection_manager);
+        if result.is_err() {
+            self.state
+                .lock()
+                .await
+                .remove_subagent_subtree(&subagent_root);
+        }
         result
     }
 }
@@ -238,6 +271,7 @@ mod tests {
                 additional_directories: None,
                 mcp_servers: Vec::new(),
                 system_prompt: None,
+                config_options: vec![],
             }
         }
     }
@@ -249,6 +283,7 @@ mod tests {
                 additional_directories: None,
                 mcp_servers: Vec::new(),
                 system_prompt: None,
+                config_options: vec![],
             }
         } else {
             LoadSessionConfig::default_with_root()
@@ -285,6 +320,7 @@ mod tests {
             additional_directories: None,
             mcp_servers: vec![], // Empty vector for simplicity
             system_prompt: None,
+            config_options: vec![],
         };
         // Verify the config handles MCP servers correctly
         assert_eq!(config.cwd, Some(PathBuf::from("/project")));
@@ -298,6 +334,7 @@ mod tests {
             additional_directories: None,
             mcp_servers: vec![],
             system_prompt: None,
+            config_options: vec![],
         };
         // Verify the config struct handles None cwd correctly
         assert!(config.cwd.is_none());
@@ -354,6 +391,24 @@ mod tests {
             sp.content,
             vec!["Be helpful".to_string(), "Be brief".to_string()]
         );
+    }
+
+    #[test]
+    fn test_from_object_with_options() {
+        let mut entry = Dictionary::new();
+        entry.insert("id", "model");
+        entry.insert("value", "claude-sonnet");
+        let mut dict = Dictionary::new();
+        dict.insert("cwd", "/tmp/test");
+        dict.insert(
+            "options",
+            vec![entry].into_iter().collect::<nvim_oxi::Array>(),
+        );
+
+        let config = LoadSessionConfig::from_object(Object::from(dict)).unwrap();
+
+        assert_eq!(config.config_options.len(), 1);
+        assert_eq!(config.config_options[0].id, "model");
     }
 
     #[test]

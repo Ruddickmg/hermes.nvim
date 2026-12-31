@@ -7,10 +7,13 @@ use crate::{
     acp::session_info::SessionDetails,
     nvim::{configuration::ClientConfig, state::agent::AgentInfo},
 };
-use agent_client_protocol::v1::schema::{InitializeResponse, NewSessionResponse};
+use agent_client_protocol::v1::schema::{InitializeResponse, NewSessionResponse, SubagentUpdate};
 use tracing::{debug, instrument};
 
 pub mod agent;
+pub mod subagent;
+
+use subagent::SubagentInfo;
 
 #[derive(Debug)]
 pub struct PluginState {
@@ -18,6 +21,7 @@ pub struct PluginState {
     pub prompt: HashMap<String, String>,
     pub agent_info: AgentInfo,
     pub session_info: HashMap<String, SessionDetails>,
+    pub subagents: HashMap<String, SubagentInfo>,
     pub registry: Option<Registry>,
 }
 
@@ -59,12 +63,66 @@ impl PluginState {
         self.session_info.get_mut(session_id)
     }
 
+    /// Register or patch an Agent-owned child session announced on `parent_id`.
+    #[instrument(level = "trace", skip(self))]
+    pub fn upsert_subagent(
+        &mut self,
+        agent: Assistant,
+        parent_id: String,
+        update: &SubagentUpdate,
+    ) -> &mut Self {
+        let child_id = update.session_id.to_string();
+        let info = self
+            .subagents
+            .entry(child_id)
+            .or_insert_with(|| SubagentInfo::new(agent, parent_id));
+        info.apply_patch(update);
+        self
+    }
+
+    #[instrument(level = "trace")]
+    pub fn get_subagent(&self, session_id: &str) -> Option<&SubagentInfo> {
+        self.subagents.get(session_id)
+    }
+
+    #[instrument(level = "trace")]
+    pub fn can_cancel_subagent(&self, session_id: &str) -> bool {
+        self.subagents
+            .get(session_id)
+            .is_some_and(SubagentInfo::can_cancel)
+    }
+
+    /// Remove a session and all of its descendants from the subagent registry.
+    #[instrument(level = "trace", skip(self))]
+    pub fn remove_subagent_subtree(&mut self, session_id: &str) {
+        let mut pending = vec![session_id.to_string()];
+        while let Some(current) = pending.pop() {
+            let children: Vec<String> = self
+                .subagents
+                .iter()
+                .filter(|(_, info)| info.parent_id == current)
+                .map(|(id, _)| id.clone())
+                .collect();
+            pending.extend(children);
+            self.subagents.remove(&current);
+        }
+    }
+
+    /// Remove all child records belonging to `agent`, leaving other agents intact.
+    #[instrument(level = "trace", skip(self))]
+    pub fn remove_subagents_for_agent(&mut self, agent: &Assistant) {
+        let agent_name = agent.name();
+        self.subagents
+            .retain(|_, info| info.agent.name() != agent_name);
+    }
+
     #[instrument(level = "trace")]
     pub fn with_config(config: ClientConfig) -> Self {
         Self {
             config,
             prompt: HashMap::new(),
             session_info: HashMap::new(),
+            subagents: HashMap::new(),
             agent_info: AgentInfo::new(),
             registry: None,
         }
@@ -115,7 +173,7 @@ mod tests {
     use super::*;
     use agent_client_protocol::v1::schema::{
         NewSessionResponse, SessionConfigOption, SessionConfigOptionCategory,
-        SessionConfigSelectOption, SessionMode, SessionModeState,
+        SessionConfigSelectOption, SessionId, SessionMode, SessionModeState,
     };
     use pretty_assertions::assert_eq;
     use tempfile::TempDir;
@@ -225,5 +283,125 @@ mod tests {
         };
         state.set_agent(agent.clone());
         assert_eq!(state.agent_info.current, agent);
+    }
+
+    fn agent(name: &str) -> Assistant {
+        Assistant::CustomStdio {
+            name: name.to_string(),
+            command: name.to_string(),
+            args: vec![],
+        }
+    }
+
+    fn cancel_granting_update() -> SubagentUpdate {
+        serde_json::from_value(serde_json::json!({
+            "sessionUpdate": "subagent_update",
+            "sessionId": "child",
+            "capabilities": { "cancel": {} }
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn upsert_subagent_registers_parent_association() {
+        let mut state = PluginState::default();
+
+        state.upsert_subagent(
+            agent("opencode"),
+            "parent".to_string(),
+            &cancel_granting_update(),
+        );
+
+        assert_eq!(state.subagents.get("child").unwrap().parent_id, "parent");
+    }
+
+    #[test]
+    fn upsert_subagent_registers_owning_agent() {
+        let mut state = PluginState::default();
+
+        state.upsert_subagent(
+            agent("opencode"),
+            "parent".to_string(),
+            &cancel_granting_update(),
+        );
+
+        assert_eq!(
+            state.subagents.get("child").unwrap().agent,
+            agent("opencode")
+        );
+    }
+
+    #[test]
+    fn upsert_subagent_enables_cancel_when_granted() {
+        let mut state = PluginState::default();
+
+        state.upsert_subagent(
+            agent("opencode"),
+            "parent".to_string(),
+            &cancel_granting_update(),
+        );
+
+        assert_eq!(state.can_cancel_subagent("child"), true);
+    }
+
+    #[test]
+    fn upsert_subagent_does_not_change_existing_parent() {
+        let mut state = PluginState::default();
+        let update = SubagentUpdate::new(SessionId::from("child"));
+        state.upsert_subagent(agent("opencode"), "parent".to_string(), &update);
+
+        state.upsert_subagent(agent("opencode"), "other-parent".to_string(), &update);
+
+        assert_eq!(state.subagents.get("child").unwrap().parent_id, "parent");
+    }
+
+    #[test]
+    fn remove_subagent_subtree_removes_recursive_descendants() {
+        let mut state = PluginState::default();
+        let agent = agent("opencode");
+        state.upsert_subagent(
+            agent.clone(),
+            "root".to_string(),
+            &SubagentUpdate::new(SessionId::from("a")),
+        );
+        state.upsert_subagent(
+            agent.clone(),
+            "a".to_string(),
+            &SubagentUpdate::new(SessionId::from("b")),
+        );
+        state.upsert_subagent(
+            agent,
+            "other-root".to_string(),
+            &SubagentUpdate::new(SessionId::from("keep")),
+        );
+
+        state.remove_subagent_subtree("root");
+
+        assert_eq!(
+            state.subagents.keys().cloned().collect::<Vec<_>>(),
+            vec!["keep".to_string()]
+        );
+    }
+
+    #[test]
+    fn remove_subagents_for_agent_removes_only_that_agent() {
+        let mut state = PluginState::default();
+        state.upsert_subagent(
+            agent("opencode"),
+            "parent-a".to_string(),
+            &cancel_granting_update(),
+        );
+        state.upsert_subagent(
+            agent("copilot"),
+            "parent-b".to_string(),
+            &SubagentUpdate::new(SessionId::from("copilot-child")),
+        );
+
+        state.remove_subagents_for_agent(&agent("opencode"));
+
+        assert_eq!(
+            state.subagents.keys().cloned().collect::<Vec<_>>(),
+            vec!["copilot-child".to_string()]
+        );
     }
 }

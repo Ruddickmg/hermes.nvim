@@ -9,15 +9,16 @@
 use agent_client_protocol::{
     self as acp, Agent, ByteStreams, Lines, Stdio, on_receive_notification, on_receive_request,
     v1::schema::{
-        AuthenticateRequest, AuthenticateResponse, CancelNotification, CancelRequestNotification,
-        CloseSessionRequest, CloseSessionResponse, ContentBlock, ContentChunk,
-        DeleteSessionRequest, DeleteSessionResponse, InitializeRequest, InitializeResponse,
-        ListSessionsRequest, ListSessionsResponse, LoadSessionRequest, LoadSessionResponse,
-        LogoutRequest, LogoutResponse, NewSessionRequest, NewSessionResponse, PromptRequest,
-        PromptResponse, ResumeSessionRequest, ResumeSessionResponse, SessionNotification,
-        SessionUpdate, SetSessionConfigOptionRequest, SetSessionConfigOptionResponse,
-        SetSessionModeRequest, SetSessionModeResponse, StopReason, TerminalOutputRequest,
-        TextContent, WaitForTerminalExitRequest,
+        AuthStatusRequest, AuthStatusResponse, AuthenticateRequest, AuthenticateResponse,
+        CancelNotification, CancelRequestNotification, CloseSessionRequest, CloseSessionResponse,
+        ContentBlock, ContentChunk, DeleteSessionRequest, DeleteSessionResponse, InitializeRequest,
+        InitializeResponse, ListSessionsRequest, ListSessionsResponse, LoadSessionRequest,
+        LoadSessionResponse, LogoutRequest, LogoutResponse, NewSessionRequest, NewSessionResponse,
+        PromptRequest, PromptResponse, ResumeSessionRequest, ResumeSessionResponse,
+        SessionNotification, SessionOptionsRequest, SessionOptionsResponse, SessionUpdate,
+        SetSessionConfigOptionRequest, SetSessionConfigOptionResponse, SetSessionModeRequest,
+        SetSessionModeResponse, SetSessionTitleRequest, SetSessionTitleResponse, StopReason,
+        TerminalOutputRequest, TextContent, WaitForTerminalExitRequest,
     },
     v1::{ConnectionTo, Responder},
 };
@@ -486,6 +487,7 @@ fn build_mock_agent_builder(
                         let result = timeout(dur, async {
                             let mut config = config.lock().unwrap();
                             let response = config.new_session_response.clone();
+                            config.new_session_request = Some(request.clone());
                             config.track_session(response.session_id.clone(), request.cwd.clone());
                             config.new_session_response =
                                 NewSessionResponse::new(generate_session_id());
@@ -526,8 +528,19 @@ fn build_mock_agent_builder(
             on_receive_request!(),
         )
         .on_receive_notification(
-            move |_notification: CancelNotification, _cx: ConnectionTo<acp::Client>| async move {
-                Ok(())
+            {
+                let config = config.clone();
+                move |notification: CancelNotification, _cx: ConnectionTo<acp::Client>| {
+                    let config = config.clone();
+                    async move {
+                        config
+                            .lock()
+                            .unwrap()
+                            .cancelled_session_ids
+                            .push(notification.session_id.to_string());
+                        Ok(())
+                    }
+                }
             },
             on_receive_notification!(),
         )
@@ -555,7 +568,8 @@ fn build_mock_agent_builder(
                     async move {
                         let dur = config.lock().unwrap().timeout;
                         let result = timeout(dur, async {
-                            let config = config.lock().unwrap();
+                            let mut config = config.lock().unwrap();
+                            config.load_session_request = Some(request.clone());
                             if let Some(ref response) = config.load_session_response {
                                 return Ok(response.clone());
                             }
@@ -587,7 +601,8 @@ fn build_mock_agent_builder(
                     async move {
                         let dur = config.lock().unwrap().timeout;
                         let result = timeout(dur, async {
-                            let config = config.lock().unwrap();
+                            let mut config = config.lock().unwrap();
+                            config.resume_session_request = Some(request.clone());
                             if let Some(ref response) = config.resume_session_response {
                                 return Ok(response.clone());
                             }
@@ -749,6 +764,91 @@ fn build_mock_agent_builder(
                                 .await
                                 .map_err(|_| internal_error("logout timed out"))
                                 .and_then(|r| r);
+                        responder.respond_with_result(result)
+                    }
+                }
+            },
+            on_receive_request!(),
+        )
+        .on_receive_request(
+            {
+                let config = config.clone();
+                move |_req: AuthStatusRequest,
+                      responder: Responder<AuthStatusResponse>,
+                      _cx: ConnectionTo<acp::Client>| {
+                    let config = config.clone();
+                    async move {
+                        let dur = config.lock().unwrap().timeout;
+                        let result = timeout(dur, async {
+                            let response = config
+                                .lock()
+                                .unwrap()
+                                .authentication_status_response
+                                .clone()
+                                .unwrap_or_else(|| {
+                                    AuthStatusResponse::new(
+                                        agent_client_protocol::v1::schema::AuthState::Unknown,
+                                    )
+                                });
+                            Ok::<_, acp::Error>(response)
+                        })
+                        .await
+                        .map_err(|_| internal_error("authentication_status timed out"))
+                        .and_then(|r| r);
+                        responder.respond_with_result(result)
+                    }
+                }
+            },
+            on_receive_request!(),
+        )
+        .on_receive_request(
+            {
+                let config = config.clone();
+                move |req: SetSessionTitleRequest,
+                      responder: Responder<SetSessionTitleResponse>,
+                      _cx: ConnectionTo<acp::Client>| {
+                    let config = config.clone();
+                    async move {
+                        let dur = config.lock().unwrap().timeout;
+                        let result =
+                            timeout(dur, async {
+                                let mut config = config.lock().unwrap();
+                                let requested_title = req.title.clone();
+                                config.set_session_title_request = Some(req);
+                                Ok::<_, acp::Error>(
+                                    config.set_session_title_response.clone().unwrap_or_else(
+                                        || SetSessionTitleResponse::new(requested_title),
+                                    ),
+                                )
+                            })
+                            .await
+                            .map_err(|_| internal_error("set_session_title timed out"))
+                            .and_then(|r| r);
+                        responder.respond_with_result(result)
+                    }
+                }
+            },
+            on_receive_request!(),
+        )
+        .on_receive_request(
+            {
+                let config = config.clone();
+                move |req: SessionOptionsRequest,
+                      responder: Responder<SessionOptionsResponse>,
+                      _cx: ConnectionTo<acp::Client>| {
+                    let config = config.clone();
+                    async move {
+                        let dur = config.lock().unwrap().timeout;
+                        let result = timeout(dur, async {
+                            let mut config = config.lock().unwrap();
+                            config.session_options_request = Some(req);
+                            Ok::<_, acp::Error>(
+                                config.session_options_response.clone().unwrap_or_default(),
+                            )
+                        })
+                        .await
+                        .map_err(|_| internal_error("session_options timed out"))
+                        .and_then(|r| r);
                         responder.respond_with_result(result)
                     }
                 }
@@ -946,6 +1046,28 @@ async fn handle_prompt(
                 SessionNotification::new(request.session_id.clone(), SessionUpdate::Notice(notice));
             cx.send_notification(notification)
                 .map_err(|e| internal_error(format!("notice failed: {}", e)))?;
+        }
+
+        // Send authentication status update notification (if configured)
+        let authentication_status_update = {
+            let config = config.lock().unwrap();
+            config.authentication_status_update_notification.clone()
+        };
+
+        if let Some(update) = authentication_status_update {
+            cx.send_notification(update).map_err(|e| {
+                internal_error(format!("authentication status update failed: {}", e))
+            })?;
+        }
+
+        // Send extra session notifications (subagents, session messages, chunks)
+        let extra_notifications = {
+            let config = config.lock().unwrap();
+            config.session_notifications.clone()
+        };
+        for notification in extra_notifications {
+            cx.send_notification(notification)
+                .map_err(|e| internal_error(format!("session notification failed: {}", e)))?;
         }
 
         // Echo back the prompt content as agent message chunks

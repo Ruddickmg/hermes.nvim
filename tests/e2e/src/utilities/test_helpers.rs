@@ -67,6 +67,15 @@ pub fn connect_to_mock_agent(
     connect: &Function<ConnectionArgs, ()>,
     mock_handle: &MockAgentHandle,
 ) -> Result<(), nvim_oxi::Error> {
+    connect_to_mock_agent_named(connect, mock_handle, "mock-agent")
+}
+
+/// Connect to a mock agent via TCP protocol under a custom agent name.
+pub fn connect_to_mock_agent_named(
+    connect: &Function<ConnectionArgs, ()>,
+    mock_handle: &MockAgentHandle,
+    name: &str,
+) -> Result<(), nvim_oxi::Error> {
     let mut options = Dictionary::new();
     options.insert("protocol", "tcp");
     options.insert("host", "localhost");
@@ -75,10 +84,7 @@ pub fn connect_to_mock_agent(
         FromObject::from_object(nvim_oxi::Object::from(options))
             .map_err(|e| nvim_oxi::Error::Api(nvim_oxi::api::Error::Other(e.to_string())))?;
     connect
-        .call((
-            nvim_oxi::String::from("mock-agent"),
-            Some(connection_options),
-        ))
+        .call((nvim_oxi::String::from(name), Some(connection_options)))
         .map_err(|e| nvim_oxi::Error::Api(nvim_oxi::api::Error::Other(e.to_string())))
 }
 

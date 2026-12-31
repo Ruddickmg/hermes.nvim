@@ -33,6 +33,8 @@ pub enum Commands {
     SessionUpdate,
     Prompted,
     Authenticated,
+    AuthenticationStatus,
+    AuthenticationStatusUpdate,
     TerminalAuthentication,
     LoggedOut,
     ConfigurationUpdated,
@@ -43,14 +45,19 @@ pub enum Commands {
     SessionsListed,
     SessionForked,
     SessionResumed,
+    SessionTitleUpdated,
     SessionClosed,
     SessionDeleted,
     SessionModelUpdated,
     ThoughtLevelUpdated,
+    SpeedUpdated,
     UsageUpdate,
     Notice,
     CompactionUpdate,
     CompactionSummaryChunk,
+    SubAgentUpdate,
+    SessionMessage,
+    SessionMessageChunk,
 
     // User message commands (format: User{ContentType}Message)
     UserResourceMessage,
@@ -73,8 +80,10 @@ pub enum Commands {
     // Configuration options
     Models,
     Modes,
+    Speeds,
     ThoughtLevels,
     ConfigOptions,
+    SessionOptions,
 
     // Agent registry
     AgentList,
@@ -114,6 +123,8 @@ impl TryFrom<&str> for Commands {
             "SessionUpdate" => Ok(Commands::SessionUpdate),
             "Prompted" => Ok(Commands::Prompted),
             "Authenticated" => Ok(Commands::Authenticated),
+            "AuthenticationStatus" => Ok(Commands::AuthenticationStatus),
+            "AuthenticationStatusUpdate" => Ok(Commands::AuthenticationStatusUpdate),
             "TerminalAuthentication" => Ok(Commands::TerminalAuthentication),
             "LoggedOut" => Ok(Commands::LoggedOut),
             "ConfigurationUpdated" => Ok(Commands::ConfigurationUpdated),
@@ -124,14 +135,19 @@ impl TryFrom<&str> for Commands {
             "SessionsListed" => Ok(Commands::SessionsListed),
             "SessionForked" => Ok(Commands::SessionForked),
             "SessionResumed" => Ok(Commands::SessionResumed),
+            "SessionTitleUpdated" => Ok(Commands::SessionTitleUpdated),
             "SessionClosed" => Ok(Commands::SessionClosed),
             "SessionDeleted" => Ok(Commands::SessionDeleted),
             "SessionModelUpdated" => Ok(Commands::SessionModelUpdated),
             "ThoughtLevelUpdated" => Ok(Commands::ThoughtLevelUpdated),
+            "SpeedUpdated" => Ok(Commands::SpeedUpdated),
             "UsageUpdate" => Ok(Commands::UsageUpdate),
             "Notice" => Ok(Commands::Notice),
             "CompactionUpdate" => Ok(Commands::CompactionUpdate),
             "CompactionSummaryChunk" => Ok(Commands::CompactionSummaryChunk),
+            "SubAgentUpdate" => Ok(Commands::SubAgentUpdate),
+            "SessionMessage" => Ok(Commands::SessionMessage),
+            "SessionMessageChunk" => Ok(Commands::SessionMessageChunk),
 
             // User message commands
             "UserResourceMessage" => Ok(Commands::UserResourceMessage),
@@ -154,8 +170,10 @@ impl TryFrom<&str> for Commands {
             // Configuration options
             "Models" => Ok(Commands::Models),
             "Modes" => Ok(Commands::Modes),
+            "Speeds" => Ok(Commands::Speeds),
             "ThoughtLevels" => Ok(Commands::ThoughtLevels),
             "ConfigOptions" => Ok(Commands::ConfigOptions),
+            "SessionOptions" => Ok(Commands::SessionOptions),
 
             // Agent registry
             "AgentList" => Ok(Commands::AgentList),
@@ -305,6 +323,35 @@ mod tests {
     #[test]
     fn test_commands_form_elicitation_display() {
         assert_eq!(format!("{}", Commands::FormElicitation), "FormElicitation");
+    }
+
+    #[test]
+    fn test_commands_session_title_updated_try_from() {
+        assert_eq!(
+            Commands::try_from("SessionTitleUpdated").unwrap(),
+            Commands::SessionTitleUpdated
+        );
+    }
+
+    #[test]
+    fn test_commands_session_title_updated_display() {
+        assert_eq!(
+            format!("{}", Commands::SessionTitleUpdated),
+            "SessionTitleUpdated"
+        );
+    }
+
+    #[test]
+    fn test_commands_session_options_try_from() {
+        assert_eq!(
+            Commands::try_from("SessionOptions").unwrap(),
+            Commands::SessionOptions
+        );
+    }
+
+    #[test]
+    fn test_commands_session_options_display() {
+        assert_eq!(format!("{}", Commands::SessionOptions), "SessionOptions");
     }
 
     #[test]
@@ -459,6 +506,38 @@ mod tests {
     }
 
     #[test]
+    fn test_commands_authentication_status() {
+        assert_eq!(
+            Commands::try_from("AuthenticationStatus").unwrap(),
+            Commands::AuthenticationStatus
+        );
+    }
+
+    #[test]
+    fn test_commands_authentication_status_display() {
+        assert_eq!(
+            format!("{}", Commands::AuthenticationStatus),
+            "AuthenticationStatus"
+        );
+    }
+
+    #[test]
+    fn test_commands_authentication_status_update() {
+        assert_eq!(
+            Commands::try_from("AuthenticationStatusUpdate").unwrap(),
+            Commands::AuthenticationStatusUpdate
+        );
+    }
+
+    #[test]
+    fn test_commands_authentication_status_update_display() {
+        assert_eq!(
+            format!("{}", Commands::AuthenticationStatusUpdate),
+            "AuthenticationStatusUpdate"
+        );
+    }
+
+    #[test]
     fn test_commands_terminal_authentication() {
         assert_eq!(
             Commands::try_from("TerminalAuthentication").unwrap(),
@@ -544,6 +623,19 @@ mod tests {
             Commands::try_from("ThoughtLevelUpdated").unwrap(),
             Commands::ThoughtLevelUpdated
         );
+    }
+
+    #[test]
+    fn test_commands_speed_updated() {
+        assert_eq!(
+            Commands::try_from("SpeedUpdated").unwrap(),
+            Commands::SpeedUpdated
+        );
+    }
+
+    #[test]
+    fn test_commands_speed_updated_display() {
+        assert_eq!(format!("{}", Commands::SpeedUpdated), "SpeedUpdated");
     }
 
     #[test]
@@ -748,6 +840,16 @@ mod tests {
     }
 
     #[test]
+    fn test_commands_speeds() {
+        assert_eq!(Commands::try_from("Speeds").unwrap(), Commands::Speeds);
+    }
+
+    #[test]
+    fn test_commands_speeds_display() {
+        assert_eq!(format!("{}", Commands::Speeds), "Speeds");
+    }
+
+    #[test]
     fn test_commands_config_options() {
         assert_eq!(
             Commands::try_from("ConfigOptions").unwrap(),
@@ -784,6 +886,48 @@ mod tests {
         assert_eq!(
             Commands::try_from("ModelConfigurationUpdated").unwrap(),
             Commands::ModelConfigurationUpdated
+        );
+    }
+
+    #[test]
+    fn test_commands_sub_agent_update() {
+        assert_eq!(
+            Commands::try_from("SubAgentUpdate").unwrap(),
+            Commands::SubAgentUpdate
+        );
+    }
+
+    #[test]
+    fn test_commands_session_message() {
+        assert_eq!(
+            Commands::try_from("SessionMessage").unwrap(),
+            Commands::SessionMessage
+        );
+    }
+
+    #[test]
+    fn test_commands_session_message_chunk() {
+        assert_eq!(
+            Commands::try_from("SessionMessageChunk").unwrap(),
+            Commands::SessionMessageChunk
+        );
+    }
+
+    #[test]
+    fn test_commands_sub_agent_display_roundtrip() {
+        assert_eq!(Commands::SubAgentUpdate.to_string(), "SubAgentUpdate");
+    }
+
+    #[test]
+    fn test_commands_session_message_display_roundtrip() {
+        assert_eq!(Commands::SessionMessage.to_string(), "SessionMessage");
+    }
+
+    #[test]
+    fn test_commands_session_message_chunk_display_roundtrip() {
+        assert_eq!(
+            Commands::SessionMessageChunk.to_string(),
+            "SessionMessageChunk"
         );
     }
 }

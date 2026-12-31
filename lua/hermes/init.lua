@@ -551,6 +551,15 @@ function M.set_mode(session_id, mode)
 	end)
 end
 
+---Set the title of a session (requires `sessionCapabilities.title`)
+---@param session_id string Session ID
+---@param title string New title (the agent may normalize it)
+function M.set_session_title(session_id, title)
+	execute_async(function()
+		load_native_sync().set_session_title(session_id, title)
+	end)
+end
+
 ---Set session model
 ---@param session_id string Session ID
 ---@param model string Model ID/Name
@@ -566,6 +575,15 @@ end
 function M.set_thought_level(session_id, level)
 	execute_async(function()
 		load_native_sync().set_thought_level(session_id, level)
+	end)
+end
+
+---Set the speed for a session (boolean fast mode or speed value ID)
+---@param session_id string Session ID
+---@param speed boolean|string `true` for faster boolean speed, or a select speed value ID
+function M.set_speed(session_id, speed)
+	execute_async(function()
+		load_native_sync().set_speed(session_id, speed)
 	end)
 end
 
@@ -593,6 +611,21 @@ function M.thought_levels(session_id)
 	end)
 end
 
+---Get available speed options for a session
+---@param session_id string Session ID
+function M.speeds(session_id)
+	return execute_async(function()
+		return load_native_sync().speeds(session_id)
+	end)
+end
+
+---Query the agent's current authentication status
+function M.authentication_status()
+	execute_async(function()
+		load_native_sync().authentication_status()
+	end)
+end
+
 ---Get available model configuration options for a session
 ---@param session_id string Session ID
 function M.model_configurations(session_id)
@@ -615,6 +648,14 @@ end
 function M.config_options(session_id)
 	return execute_async(function()
 		return load_native_sync().config_options(session_id)
+	end)
+end
+
+---Query the config options and modes a session would start with, without creating or resuming it
+---@param opts? SessionOptionsQuery Options for the query (cwd defaults to the project root)
+function M.session_options(opts)
+	execute_async(function()
+		load_native_sync().session_options(opts)
 	end)
 end
 

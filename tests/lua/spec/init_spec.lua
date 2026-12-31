@@ -239,6 +239,14 @@ describe("hermes.init (main API)", function()
 			assert.is_function(native.set_thought_level)
 		end)
 
+		it("exports speeds from Rust", function()
+			assert.is_function(native.speeds)
+		end)
+
+		it("exports set_speed from Rust", function()
+			assert.is_function(native.set_speed)
+		end)
+
 		it("exports close_session from Rust", function()
 			assert.is_function(native.close_session)
 		end)
@@ -257,6 +265,18 @@ describe("hermes.init (main API)", function()
 
 		it("exports set_config_option from Rust", function()
 			assert.is_function(native.set_config_option)
+		end)
+
+		it("exports authentication_status from Rust", function()
+			assert.is_function(native.authentication_status)
+		end)
+
+		it("exports set_session_title from Rust", function()
+			assert.is_function(native.set_session_title)
+		end)
+
+		it("exports session_options from Rust", function()
+			assert.is_function(native.session_options)
 		end)
 	end)
 
@@ -309,6 +329,10 @@ describe("hermes.init (main API)", function()
 			assert.is_nil(hermes.thought_levels("nonexistent-session"))
 		end)
 
+		it("speeds returns nil when session does not exist", function()
+			assert.is_nil(hermes.speeds("nonexistent-session"))
+		end)
+
 		it("config_options returns nil when session does not exist", function()
 			assert.is_nil(hermes.config_options("nonexistent-session"))
 		end)
@@ -328,6 +352,18 @@ describe("hermes.init (main API)", function()
 		it("set_thought_level accepts session_id and level as arguments", function()
 			assert.has_no.errors(function()
 				hermes.set_thought_level("test-session-id", "low")
+			end)
+		end)
+
+		it("set_speed accepts session_id and boolean value", function()
+			assert.has_no.errors(function()
+				hermes.set_speed("test-session-id", true)
+			end)
+		end)
+
+		it("set_speed accepts session_id and string value", function()
+			assert.has_no.errors(function()
+				hermes.set_speed("test-session-id", "ultrafast")
 			end)
 		end)
 

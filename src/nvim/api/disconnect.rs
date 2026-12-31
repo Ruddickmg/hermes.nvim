@@ -83,12 +83,23 @@ impl Api {
     #[tracing::instrument(level = "trace", skip(self))]
     pub async fn disconnect(&mut self, args: DisconnectArgs) -> crate::acp::Result<()> {
         let mut connection_manager = self.connection_manager.lock().await;
+        let disconnected = match &args {
+            DisconnectArgs::Multiple(agents) => agents.clone(),
+            DisconnectArgs::Single(agent) => vec![agent.clone()],
+            DisconnectArgs::All => connection_manager.connected_agents(),
+        };
         let result = match args {
             DisconnectArgs::Multiple(agents) => connection_manager.disconnect(agents),
             DisconnectArgs::Single(agent) => connection_manager.disconnect(vec![agent]),
             DisconnectArgs::All => connection_manager.close_all(),
         };
         drop(connection_manager);
+        if result.is_ok() {
+            let mut state = self.state.lock().await;
+            for agent in &disconnected {
+                state.remove_subagents_for_agent(agent);
+            }
+        }
         result
     }
 }

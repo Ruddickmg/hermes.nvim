@@ -384,6 +384,29 @@ vim.api.nvim_create_autocmd("User", {
 
 > **Triggers:** [Authenticated](#authenticated) on success, or [TerminalAuthentication](#terminalauthentication) when the selected method is terminal.
 
+### 🪪 Authentication Status
+
+Query the agent's current authentication status.
+
+```lua
+local hermes = require("hermes")
+local Autocommand = hermes.Autocommand
+
+hermes.authentication_status()
+
+vim.api.nvim_create_autocmd("User", {
+  group = "hermes",
+  pattern = Autocommand.AuthenticationStatus,
+  callback = function(args)
+    ---@type HermesAuthenticationStatus
+    local status = args.data
+    print(status.state) -- "authenticated" | "unauthenticated" | "not_required" | "unknown"
+  end,
+})
+```
+
+> **Triggers:** [AuthenticationStatus](#authenticationstatus) autocommand when the status has been retrieved.
+
 ### 💬 Prompt
 > **Note on `promptId`:** All agent notification autocommands (sourced from 🤖 Agent) include a `promptId` field. This UUID is generated when a prompt is sent (via `prompt()`) or when a user message chunk arrives from the agent, and it is attached to all subsequent notifications for that session so you can correlate messages within a single prompt/response cycle.
 
@@ -489,6 +512,10 @@ hermes.create_session({
       "Focus on security, correctness, and performance.",
     },
   },
+  options = { -- initial config option values (requires agent capability)
+    { id = "model", value = "claude-sonnet" },
+    { id = "brave_mode", value = true },
+  },
   mcp_servers = {
   { -- Http or Sse MCP server definition
     type = McpServerType.http, -- or "sse"
@@ -514,6 +541,8 @@ hermes.create_session({
 ```
 
 `system_prompt` can also be passed to `load_session()` and `resume_session()` (re-send it on load/resume; Hermes does not persist it). It is only sent when the connected agent advertises `sessionCapabilities.systemPrompt`.
+
+`options` can be passed to `create_session()`, `load_session()`, and `resume_session()` to set initial config option values, e.g. `options = { { id = "model", value = "claude-sonnet" }, { id = "brave_mode", value = true } }`. It is only sent when the connected agent advertises `sessionCapabilities.options`; the agent's setup response supplies the authoritative current values.
 
 > **Triggers:** [SessionCreated](#sessioncreated) autocommand upon completion.
 
@@ -541,6 +570,10 @@ hermes.load_session(session_id, {
       "You are a code review specialist.",
       "Focus on security, correctness, and performance.",
     },
+  },
+  options = { -- initial config option values (requires agent capability)
+    { id = "model", value = "claude-sonnet" },
+    { id = "brave_mode", value = true },
   },
   mcp_servers = {
     { -- Http or Sse MCP server definition
@@ -605,6 +638,10 @@ hermes.resume_session(session_id, {
       "You are a code review specialist.",
       "Focus on security, correctness, and performance.",
     },
+  },
+  options = { -- initial config option values (requires agent capability)
+    { id = "model", value = "claude-sonnet" },
+    { id = "brave_mode", value = true },
   },
   mcp_servers = {
     { -- Http or Sse MCP server definition
@@ -758,7 +795,7 @@ local hermes = require("hermes")
 local Autocommand = hermes.Autocommand
 local session_id = 'session-id-from-create-session-response'
 
--- call signature (session ID or pending request ID)
+-- call signature (session ID, sub-agent session ID, or pending request ID)
 hermes.cancel(session_id)
 
 -- example
@@ -778,7 +815,34 @@ vim.api.nvim_create_autocmd("User", {
 > **Triggers:** [RequestCancelled](#requestcancelled) autocommand upon completion.
 
 > [!NOTE]
-> [RequestCancelled](#requestcancelled) may also be triggered by the agent (agents can cancel requests)
+> [RequestCancelled](#requestcancelled) may also be triggered by the agent (agents can cancel requests). A subagent session ID can also be used when supported by the connected agent.
+
+### 🏷️ Set session title (**Optional**)
+
+Set the title of a session.
+
+```lua
+local hermes = require("hermes")
+local Autocommand = hermes.Autocommand
+
+-- call signature
+hermes.set_session_title(session_id, title)
+
+-- example
+vim.api.nvim_create_autocmd("User", {
+  group = "hermes",
+  pattern = Autocommand.SessionTitleUpdated,
+  callback = function(args)
+    ---@type HermesSessionTitleUpdated
+    local data = args.data
+    print("Title set to: " .. data.title)
+  end,
+})
+
+hermes.set_session_title("some-session-id", "Investigate OAuth timeout")
+```
+
+> **Triggers:** [SessionTitleUpdated](#sessiontitleupdated) autocommand upon completion.
 
 ### 🎯 Set mode (**Optional**)
 
@@ -998,6 +1062,59 @@ vim.api.nvim_create_autocmd("User", {
 > - `options` (array): Available thought level options
 > - `current` (object): The currently selected thought level
 
+### ⚡ Set speed (**Optional**)
+
+Set the speed for a session. Pass `true` for a boolean fast-mode toggle (`true` = faster), or a value ID string for a speed selector (e.g. `"ultrafast"`). Hermes resolves the agent's `speed` option automatically.
+
+```lua
+local hermes = require("hermes")
+local Autocommand = hermes.Autocommand
+
+-- call signature
+hermes.set_speed(session_id, true)
+hermes.set_speed(session_id, "ultrafast")
+
+-- example
+vim.api.nvim_create_autocmd("User", {
+  group = "hermes",
+  pattern = Autocommand.SpeedUpdated,
+  callback = function(args)
+    ---@type HermesSpeedUpdated
+    local data = args.data
+    print("Speed changed to: " .. tostring(data.currentValue))
+  end,
+})
+```
+
+> **Triggers:** [SpeedUpdated](#speedupdated) autocommand upon completion.
+
+### ⚡ Speeds
+
+Get the speed config options advertised by the agent (boolean fast-mode toggle and/or speed selector).
+
+```lua
+local hermes = require("hermes")
+local Autocommand = hermes.Autocommand
+
+-- call signature
+hermes.speeds(session_id)
+
+-- example
+vim.api.nvim_create_autocmd("User", {
+  group = "hermes",
+  pattern = Autocommand.Speeds,
+  callback = function(args)
+    ---@type HermesSpeeds
+    local options = args.data
+    for _, option in ipairs(options) do
+      print(option.name .. " (" .. option.type .. ") = " .. tostring(option.currentValue))
+    end
+  end,
+})
+```
+
+> **Triggers:** [Speeds](#speeds) autocommand with an array of options for speed selection.
+
 ### ⚙️ Config options
 
 Get all configuration options available for a session.
@@ -1025,6 +1142,39 @@ vim.api.nvim_create_autocmd("User", {
 
 > **Triggers:** [ConfigOptions](#configoptions) autocommand with the array of all
 > configuration options.
+
+### 🔎 Session options (**Optional**)
+
+Query the config options and mode state a session would start with, without creating or resuming it.
+
+```lua
+local hermes = require("hermes")
+local Autocommand = hermes.Autocommand
+
+-- call signature (all fields optional)
+hermes.session_options({
+  cwd = ".",
+  additional_directories = {},
+  session_id = nil, -- query options for a restorable session
+})
+
+-- example
+vim.api.nvim_create_autocmd("User", {
+  group = "hermes",
+  pattern = Autocommand.SessionOptions,
+  callback = function(args)
+    ---@type HermesSessionOptions
+    local options = args.data
+    if options.configOptions then
+      for _, option in ipairs(options.configOptions) do
+        print(option.name .. " (" .. option.type .. ") = " .. tostring(option.currentValue))
+      end
+    end
+  end,
+})
+```
+
+> **Triggers:** [SessionOptions](#sessionoptions) autocommand with the snapshot returned by the agent.
 
 ### ⚙️ Set config option (**Optional**)
 
@@ -1692,6 +1842,38 @@ Below is a list of all autocommands and their associated data (passed to the cal
       <td><pre><code class="language-json">{
 }</code></pre></td>
     </tr>
+    <tr id="authenticationstatus">
+      <td><code>AuthenticationStatus</code></td>
+      <td>Current authentication status snapshot</td>
+      <td>⚡ <a href="#-authentication-status">authentication_status()</a></td>
+      <td><pre><code class="language-json">{
+  "state": "authenticated | unauthenticated | not_required | unknown",
+  "accounts": [
+    {
+      "label": "string",
+      "active": true,
+      "email": "string (optional)",
+      "name": "string (optional)",
+      "organization": "string (optional)",
+      "description": "string (optional)"
+    }
+  ]
+}</code></pre></td>
+    </tr>
+    <tr id="authenticationstatusupdate">
+      <td><code>AuthenticationStatusUpdate</code></td>
+      <td>Authentication status changed (full snapshot)</td>
+      <td>🤖 Agent</td>
+      <td><pre><code class="language-json">{
+  "state": "authenticated | unauthenticated | not_required | unknown",
+  "accounts": [
+    {
+      "label": "string",
+      "active": true
+    }
+  ]
+}</code></pre></td>
+    </tr>
     <tr>
       <td><code>AvailableCommands</code></td>
       <td>Available commands are updated</td>
@@ -1837,7 +2019,9 @@ Below is a list of all autocommands and their associated data (passed to the cal
       "resume": "boolean",
       "close": "boolean",
       "additionalDirectories": "boolean",
-      "delete": "boolean"
+      "delete": "boolean",
+      "title": "boolean",
+      "options": "boolean"
     },
     "auth": {
       "logout": "boolean"
@@ -2308,6 +2492,49 @@ Below is a list of all autocommands and their associated data (passed to the cal
   ]
 }</code></pre></td>
     </tr>
+    <tr id="sessionmessage">
+      <td><code>SessionMessage</code></td>
+      <td>A complete message upsert within a session transcript (subagent sessions)</td>
+      <td>🤖 Agent</td>
+      <td><pre><code class="language-json">{
+  "sessionId": "string",
+  "promptId": "uuid string",
+  "update": {
+    "sessionUpdate": "session_message",
+    "messageId": "string",
+    "senderSessionId": "string (optional)",
+    "recipientSessionId": "string (optional)",
+    "senderMessageId": "string (optional)",
+    "recipientMessageId": "string (optional)",
+    "content": [
+      {
+        "type": "text | image | audio | resource | resource_link",
+        "text": "string (text)",
+        ...
+      }
+    ],
+    "_meta": "object (optional)"
+  }
+}</code></pre></td>
+    </tr>
+    <tr id="sessionmessagechunk">
+      <td><code>SessionMessageChunk</code></td>
+      <td>A streamed content block appended to a message (subagent sessions)</td>
+      <td>🤖 Agent</td>
+      <td><pre><code class="language-json">{
+  "sessionId": "string",
+  "promptId": "uuid string",
+  "update": {
+    "sessionUpdate": "session_message_chunk",
+    "messageId": "string",
+    "content": {
+      "type": "text | image | audio | resource | resource_link",
+      "text": "string (text)",
+      ...
+    }
+  }
+}</code></pre></td>
+    </tr>
     <tr id="sessionmodelupdated">
       <td><code>SessionModelUpdated</code></td>
       <td>Session model updated</td>
@@ -2317,6 +2544,18 @@ Below is a list of all autocommands and their associated data (passed to the cal
   "name": "string",
   "description": "string (optional)",
   "group": "string (optional)"
+}</code></pre></td>
+    </tr>
+    <tr id="sessionoptions">
+      <td><code>SessionOptions</code></td>
+      <td>Config options and modes a session would start with</td>
+      <td>⚡ <a href="#-session-options-optional">session_options()</a></td>
+      <td><pre><code class="language-json">{
+  "configOptions": [ ... ], // optional
+  "modes": {                // optional
+    "currentModeId": "string",
+    "availableModes": [ ... ]
+  }
 }</code></pre></td>
     </tr>
     <tr id="sessionresumed">
@@ -2373,6 +2612,15 @@ Below is a list of all autocommands and their associated data (passed to the cal
   "nextCursor": "string (optional)"
 }</code></pre></td>
     </tr>
+    <tr id="sessiontitleupdated">
+      <td><code>SessionTitleUpdated</code></td>
+      <td>Session title set (persisted title returned by agent)</td>
+      <td>⚡ <a href="#-set-session-title-optional">set_session_title()</a></td>
+      <td><pre><code class="language-json">{
+  "sessionId": "string",
+  "title": "string"
+}</code></pre></td>
+    </tr>
     <tr id="sessionupdate">
       <td><code>SessionUpdate</code></td>
       <td>Session metadata updated (title, timestamps, etc.)</td>
@@ -2384,6 +2632,32 @@ Below is a list of all autocommands and their associated data (passed to the cal
     "sessionUpdate": "session_info_update",
     "title": "string (optional)",
     "updatedAt": "string (optional)"
+  }
+}</code></pre></td>
+    </tr>
+    <tr id="subagentupdate">
+      <td><code>SubAgentUpdate</code></td>
+      <td>Agent announces or updates an owned child session (subagent sessions)</td>
+      <td>🤖 Agent</td>
+      <td><pre><code class="language-json">{
+  "sessionId": "string",
+  "promptId": "uuid string",
+  "update": {
+    "sessionUpdate": "subagent_update",
+    "sessionId": "string (child session ID)",
+    "title": "string (optional, omitted = unchanged, null = cleared)",
+    "description": "string (optional, omitted = unchanged, null = cleared)",
+    "capabilities": {
+      "cancel": {}
+    },
+    "state": {
+      "state": "running | requires_action | idle | unknown",
+      "stopReason": "string (optional)",
+      "error": { "code": "number", "message": "string" }
+    },
+    "cwd": "string (optional)",
+    "additionalDirectories": ["string (optional)"],
+    "_meta": "object (optional)"
   }
 }</code></pre></td>
     </tr>
@@ -2487,6 +2761,48 @@ Below is a list of all autocommands and their associated data (passed to the cal
   "name": "string",
   "description": "string (optional)",
   "group": "string (optional)"
+}</code></pre></td>
+    </tr>
+    <tr id="speeds">
+      <td><code>Speeds</code></td>
+      <td>Available speed config options retrieved</td>
+      <td>⚡ <a href="#-speeds">speeds()</a></td>
+      <td><pre><code class="language-json">[
+  {
+    "id": "string",
+    "name": "string",
+    "description": "string (optional)",
+    "category": "speed",
+    "type": "boolean",
+    "currentValue": true
+  },
+  {
+    "id": "string",
+    "name": "string",
+    "description": "string (optional)",
+    "category": "speed",
+    "type": "select",
+    "currentValue": "string",
+    "options": [
+      { "value": "string", "name": "string", "description": "string (optional)" }
+    ]
+  }
+]</code></pre></td>
+    </tr>
+    <tr id="speedupdated">
+      <td><code>SpeedUpdated</code></td>
+      <td>Session speed updated</td>
+      <td>⚡ <a href="#-set-speed-optional">set_speed()</a></td>
+      <td><pre><code class="language-json">{
+  "id": "string",
+  "name": "string",
+  "description": "string (optional)",
+  "category": "speed",
+  "type": "boolean | select",
+  "currentValue": true | "string",
+  "options": [
+    { "value": "string", "name": "string", "description": "string (optional)" }
+  ]
 }</code></pre></td>
     </tr>
     <tr>
@@ -2872,11 +3188,6 @@ cargo build --release
 ## 📋 TODO:
 
 -- functionality
-- [ ] [Subagent Sessions](https://agentclientprotocol.com/rfds/subagents)
-- [ ] [speed-config-category](https://agentclientprotocol.com/rfds/speed-config-category)
-- [ ] [Agent Authentication State Query](https://agentclientprotocol.com/rfds/get-auth-state)
-- [ ] [session-set-title](https://agentclientprotocol.com/rfds/session-set-title)
-- [ ] [session-options](https://agentclientprotocol.com/rfds/session-options)
 - [ ] Support "unstable"/proposed ACP methods
   - [ ] [Fork sessions](https://agentclientprotocol.com/rfds/session-fork)
   - [ ] [Agent Extensions via ACP Proxies](https://agentclientprotocol.com/rfds/proxy-chains)
@@ -2884,6 +3195,9 @@ cargo build --release
   - [ ] [Represent deleted files in diff](https://agentclientprotocol.com/rfds/diff-delete)
   - [ ] [Configurable LLM Providers](https://agentclientprotocol.com/rfds/custom-llm-endpoint)
   - [ ] [End-Turn Token Usage](https://agentclientprotocol.com/rfds/end-turn-token-usage)
+
+-- fixes
+- [ ] Remove agoragentic-mcp from the list of acp agents and their default commands
 
 -- nice to haves
 - [ ] research RLM ([example](https://github.com/JaredStewart/coderlm))

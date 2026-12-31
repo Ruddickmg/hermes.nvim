@@ -185,6 +185,30 @@ impl AgentInfo {
         self.notify_user(allowed, "system prompts")
     }
 
+    pub fn can_get_authentication_status(&self) -> bool {
+        let allowed = self
+            .get_capabilities()
+            .map(|capabilities| capabilities.auth.status.is_some())
+            .unwrap_or(false);
+        self.notify_user(allowed, "authentication status")
+    }
+
+    pub fn can_set_session_title(&self) -> bool {
+        let allowed = self
+            .get_capabilities()
+            .map(|capabilities| capabilities.session_capabilities.title.is_some())
+            .unwrap_or(false);
+        self.notify_user(allowed, "setting session titles")
+    }
+
+    pub fn can_get_session_options(&self) -> bool {
+        let allowed = self
+            .get_capabilities()
+            .map(|capabilities| capabilities.session_capabilities.options.is_some())
+            .unwrap_or(false);
+        self.notify_user(allowed, "session options")
+    }
+
     pub fn needs_local_history(&self, store_history: bool) -> bool {
         store_history && !self.can_load_session() && self.can_resume_sessions()
     }
@@ -197,8 +221,8 @@ mod tests {
     use agent_client_protocol::v1::schema::{
         AgentCapabilities, AuthMethodTerminal, McpCapabilities, PromptCapabilities,
         SessionAdditionalDirectoriesCapabilities, SessionCapabilities, SessionDeleteCapabilities,
-        SessionForkCapabilities, SessionListCapabilities, SessionResumeCapabilities,
-        SessionSystemPromptCapabilities,
+        SessionForkCapabilities, SessionListCapabilities, SessionOptionsCapabilities,
+        SessionResumeCapabilities, SessionSystemPromptCapabilities, SessionTitleCapabilities,
     };
     use pretty_assertions::assert_eq;
 
@@ -605,6 +629,63 @@ mod tests {
         assert_eq!(info.can_list_sessions(), true);
     }
 
+    fn response_with_authentication_status(enabled: bool) -> InitializeResponse {
+        let auth = if enabled {
+            agent_client_protocol::v1::schema::AgentAuthCapabilities::new()
+                .status(agent_client_protocol::v1::schema::AuthStatusCapabilities::new())
+        } else {
+            agent_client_protocol::v1::schema::AgentAuthCapabilities::new()
+        };
+        InitializeResponse::new(ProtocolVersion::V1)
+            .agent_capabilities(AgentCapabilities::new().auth(auth))
+    }
+
+    #[test]
+    fn test_can_get_authentication_status_returns_false_when_disabled() {
+        let mut info = AgentInfo::new();
+        let agent = agent_opencode();
+        info.add_agent(agent.clone(), response_with_authentication_status(false));
+        info.set_agent(agent);
+        assert!(!info.can_get_authentication_status());
+    }
+
+    #[test]
+    fn test_can_get_authentication_status_returns_true_when_enabled() {
+        let mut info = AgentInfo::new();
+        let agent = agent_opencode();
+        info.add_agent(agent.clone(), response_with_authentication_status(true));
+        info.set_agent(agent);
+        assert!(info.can_get_authentication_status());
+    }
+
+    fn response_with_session_title(enabled: bool) -> InitializeResponse {
+        let capabilities = if enabled {
+            SessionCapabilities::new().title(Some(SessionTitleCapabilities::new()))
+        } else {
+            SessionCapabilities::new()
+        };
+        InitializeResponse::new(ProtocolVersion::V1)
+            .agent_capabilities(AgentCapabilities::new().session_capabilities(capabilities))
+    }
+
+    #[test]
+    fn test_can_set_session_title_returns_false_when_disabled() {
+        let mut info = AgentInfo::new();
+        let agent = agent_opencode();
+        info.add_agent(agent.clone(), response_with_session_title(false));
+        info.set_agent(agent);
+        assert!(!info.can_set_session_title());
+    }
+
+    #[test]
+    fn test_can_set_session_title_returns_true_when_enabled() {
+        let mut info = AgentInfo::new();
+        let agent = agent_opencode();
+        info.add_agent(agent.clone(), response_with_session_title(true));
+        info.set_agent(agent);
+        assert!(info.can_set_session_title());
+    }
+
     fn create_response_with_additional_directories_enabled() -> InitializeResponse {
         InitializeResponse::new(ProtocolVersion::V1).agent_capabilities(
             AgentCapabilities::new().session_capabilities(
@@ -758,5 +839,33 @@ mod tests {
         info.add_agent(agent.clone(), response);
         info.current = agent;
         assert!(info.can_use_system_prompt());
+    }
+
+    fn response_with_session_options(enabled: bool) -> InitializeResponse {
+        let capabilities = if enabled {
+            SessionCapabilities::new().options(Some(SessionOptionsCapabilities::new()))
+        } else {
+            SessionCapabilities::new()
+        };
+        InitializeResponse::new(ProtocolVersion::V1)
+            .agent_capabilities(AgentCapabilities::new().session_capabilities(capabilities))
+    }
+
+    #[test]
+    fn test_can_get_session_options_returns_false_when_disabled() {
+        let mut info = AgentInfo::new();
+        let agent = agent_opencode();
+        info.add_agent(agent.clone(), response_with_session_options(false));
+        info.set_agent(agent);
+        assert!(!info.can_get_session_options());
+    }
+
+    #[test]
+    fn test_can_get_session_options_returns_true_when_enabled() {
+        let mut info = AgentInfo::new();
+        let agent = agent_opencode();
+        info.add_agent(agent.clone(), response_with_session_options(true));
+        info.set_agent(agent);
+        assert!(info.can_get_session_options());
     }
 }

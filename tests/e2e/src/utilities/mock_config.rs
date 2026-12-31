@@ -3,17 +3,21 @@
 use agent_client_protocol::RawJsonRpcId;
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
-    AgentCapabilities, AuthenticateResponse, CloseSessionResponse, CompactionSummaryChunk,
-    CompactionUpdate, CompleteElicitationNotification, CreateElicitationRequest,
-    CreateTerminalRequest, DeleteSessionResponse, ExtResponse, Implementation, InitializeRequest,
-    InitializeResponse, ListSessionsResponse, LoadSessionResponse, McpCapabilities,
-    NewSessionResponse, Notice, PermissionOption, PermissionOptionId, PermissionOptionKind,
-    PromptCapabilities, ReadTextFileRequest, ReleaseTerminalRequest, RequestPermissionRequest,
-    ResumeSessionResponse, SessionAdditionalDirectoriesCapabilities, SessionCapabilities,
-    SessionCloseCapabilities, SessionDeleteCapabilities, SessionForkCapabilities, SessionId,
-    SessionInfo, SessionListCapabilities, SessionResumeCapabilities, SetSessionConfigOptionRequest,
-    SetSessionConfigOptionResponse, SetSessionModeResponse, TerminalOutputRequest, ToolCallId,
-    ToolCallUpdate, ToolCallUpdateFields, WaitForTerminalExitRequest, WriteTextFileRequest,
+    AgentCapabilities, AuthStatusResponse, AuthStatusUpdateNotification, AuthenticateResponse,
+    CloseSessionResponse, CompactionSummaryChunk, CompactionUpdate,
+    CompleteElicitationNotification, CreateElicitationRequest, CreateTerminalRequest,
+    DeleteSessionResponse, ExtResponse, Implementation, InitializeRequest, InitializeResponse,
+    ListSessionsResponse, LoadSessionRequest, LoadSessionResponse, McpCapabilities,
+    NewSessionRequest, NewSessionResponse, Notice, PermissionOption, PermissionOptionId,
+    PermissionOptionKind, PromptCapabilities, ReadTextFileRequest, ReleaseTerminalRequest,
+    RequestPermissionRequest, ResumeSessionRequest, ResumeSessionResponse,
+    SessionAdditionalDirectoriesCapabilities, SessionCapabilities, SessionCloseCapabilities,
+    SessionDeleteCapabilities, SessionForkCapabilities, SessionId, SessionInfo,
+    SessionListCapabilities, SessionNotification, SessionOptionsRequest, SessionOptionsResponse,
+    SessionResumeCapabilities, SetSessionConfigOptionRequest, SetSessionConfigOptionResponse,
+    SetSessionModeResponse, SetSessionTitleRequest, SetSessionTitleResponse, TerminalOutputRequest,
+    ToolCallId, ToolCallUpdate, ToolCallUpdateFields, WaitForTerminalExitRequest,
+    WriteTextFileRequest,
 };
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -39,12 +43,30 @@ pub struct MockConfig {
     pub set_session_mode_response: Option<SetSessionModeResponse>,
     /// Optional override for set_session_config_option response
     pub set_session_config_option_response: Option<SetSessionConfigOptionResponse>,
+    /// Optional override for set_session_title response
+    pub set_session_title_response: Option<SetSessionTitleResponse>,
+    /// The SetSessionTitleRequest most recently received (None = not yet received)
+    pub set_session_title_request: Option<SetSessionTitleRequest>,
     /// The SetSessionConfigOptionRequest most recently received (None = not yet received)
     pub set_session_config_option_request: Option<SetSessionConfigOptionRequest>,
     /// Optional override for ext_method response
     pub ext_response: Option<ExtResponse>,
     /// Session tracking (used for default behavior of load_session and list_sessions)
     pub sessions: HashMap<SessionId, SessionInfo>,
+    /// Optional override for auth/status response
+    pub authentication_status_response: Option<AuthStatusResponse>,
+    /// Optional override for session/options response
+    pub session_options_response: Option<SessionOptionsResponse>,
+    /// The SessionOptionsRequest most recently received (None = not yet received)
+    pub session_options_request: Option<SessionOptionsRequest>,
+    /// The NewSessionRequest most recently received (None = not yet received)
+    pub new_session_request: Option<NewSessionRequest>,
+    /// The LoadSessionRequest most recently received (None = not yet received)
+    pub load_session_request: Option<LoadSessionRequest>,
+    /// The ResumeSessionRequest most recently received (None = not yet received)
+    pub resume_session_request: Option<ResumeSessionRequest>,
+    /// Optional authentication status update notification to send during prompt (None = skip)
+    pub authentication_status_update_notification: Option<AuthStatusUpdateNotification>,
     /// Global timeout for all agent methods
     pub timeout: Duration,
     /// Terminal creation request to send during prompt (None = skip)
@@ -69,6 +91,10 @@ pub struct MockConfig {
     pub compaction_summary_chunk: Option<CompactionSummaryChunk>,
     /// Notice notification to send during prompt (None = skip)
     pub notice: Option<Notice>,
+    /// Extra session notifications to send during prompt (subagents, messages, chunks)
+    pub session_notifications: Vec<SessionNotification>,
+    /// Session IDs received via `session/cancel` notifications
+    pub cancelled_session_ids: Vec<String>,
     /// Close session response to return when a CloseSessionRequest is received
     pub close_session_response: Option<CloseSessionResponse>,
     /// Delete session response to return when a DeleteSessionRequest is received
@@ -124,8 +150,17 @@ impl Default for MockConfig {
             set_session_mode_response: None,
             set_session_config_option_response: None,
             set_session_config_option_request: None,
+            set_session_title_response: None,
+            set_session_title_request: None,
             ext_response: None,
             sessions: HashMap::new(),
+            authentication_status_response: None,
+            session_options_response: None,
+            session_options_request: None,
+            new_session_request: None,
+            load_session_request: None,
+            resume_session_request: None,
+            authentication_status_update_notification: None,
             timeout: Duration::from_secs(30),
             create_terminal_request: None,
             terminal_output_request: None,
@@ -138,6 +173,8 @@ impl Default for MockConfig {
             compaction_update: None,
             compaction_summary_chunk: None,
             notice: None,
+            session_notifications: Vec::new(),
+            cancelled_session_ids: Vec::new(),
             close_session_response: None,
             delete_session_response: None,
             last_read_file_request_id: None,
@@ -214,6 +251,12 @@ impl MockConfig {
         response: SetSessionConfigOptionResponse,
     ) -> Self {
         self.set_session_config_option_response = Some(response);
+        self
+    }
+
+    /// Set a custom set_session_title response
+    pub fn set_set_session_title_response(mut self, response: SetSessionTitleResponse) -> Self {
+        self.set_session_title_response = Some(response);
         self
     }
 
@@ -309,6 +352,12 @@ impl MockConfig {
     /// Set a notice notification to send during prompt
     pub fn set_notice(mut self, notice: Notice) -> Self {
         self.notice = Some(notice);
+        self
+    }
+
+    /// Set extra session notifications to send during prompt
+    pub fn set_session_notifications(mut self, notifications: Vec<SessionNotification>) -> Self {
+        self.session_notifications = notifications;
         self
     }
 

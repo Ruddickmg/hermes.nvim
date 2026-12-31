@@ -121,6 +121,13 @@
 ---@field additional_directories? string[] Additional workspace roots for the session (requires agent capability)
 ---@field mcp_servers? McpServer[] Array of MCP server configurations
 ---@field system_prompt? SystemPrompt Client-provided system-level instructions (requires agent capability)
+---@field options? SetConfigOptionConfig[] Initial config option values (requires agent capability)
+
+---@class SessionOptionsQuery
+---Options for querying the config options a session would start with
+---@field cwd? string Working directory for the queried session (defaults to the project root)
+---@field additional_directories? string[] Additional workspace roots (requires agent capability)
+---@field session_id? string Query options for a specific restorable session (requires load, resume, or fork capability)
 
 ---@class ListSessionsOptions
 ---Options for listing sessions
@@ -221,7 +228,7 @@
 ---@field id string Config option ID
 ---@field name string Human-readable name
 ---@field description? string Optional description
----@field category? string Option category (e.g. "mode", "model", "thought_level", "model_config")
+---@field category? string Option category (e.g. "mode", "model", "thought_level", "model_config", "speed")
 ---@field type "select"|"boolean" Option kind
 ---@field options? (SelectionOption|HermesConfigSelectGroup)[] Available values (select options only; entries are either options or groups)
 ---@field currentValue string|boolean Current value (value ID for select options, boolean for boolean options)
@@ -380,6 +387,10 @@
 ---@class HermesSessionUpdate: HermesSessionNotification
 ---@field update { sessionUpdate: "session_info_update", title?: string, updatedAt?: string }
 
+---@class HermesSessionTitleUpdated
+---@field sessionId string
+---@field title string Persisted (possibly normalized) title returned by the agent
+
 ---@class HermesUsageUpdate: HermesSessionNotification
 ---@field update { sessionUpdate: "usage_update", used: number, size: number, cost: { amount: number, currency: string } }
 
@@ -395,6 +406,29 @@
 
 ---@class HermesCompactionSummaryChunk: HermesSessionNotification
 ---@field update { sessionUpdate: "compaction_summary_chunk", compactionId: string, content: HermesTextChunk|HermesImageChunk|HermesAudioChunk|HermesResourceChunk|HermesResourceLinkChunk }
+
+---@class HermesSessionCancelCapabilities
+---@field _meta? table
+
+---@class HermesSubagentSessionCapabilities
+---@field cancel? HermesSessionCancelCapabilities
+---@field _meta? table
+
+---@alias HermesSubagentState "running"|"requires_action"|"idle"|"unknown"|string
+
+---@class HermesSubagentStateSnapshot
+---@field state HermesSubagentState
+---@field stopReason? "end_turn"|"max_tokens"|"max_tokens_with_context_window"|"stop_sequence"|"cancelled"|"error"|"refusal"|string
+---@field error? { code: number, message: string, data?: any }
+
+---@class HermesSubAgentUpdate: HermesSessionNotification
+---@field update { sessionUpdate: "subagent_update", sessionId: string, title?: string, description?: string, capabilities?: HermesSubagentSessionCapabilities, state?: HermesSubagentStateSnapshot, cwd?: string, additionalDirectories?: string[], _meta?: table }
+
+---@class HermesSessionMessage: HermesSessionNotification
+---@field update { sessionUpdate: "session_message", messageId: string, senderSessionId?: string, recipientSessionId?: string, senderMessageId?: string, recipientMessageId?: string, content?: (HermesTextChunk|HermesImageChunk|HermesAudioChunk|HermesResourceChunk|HermesResourceLinkChunk)[], _meta?: table }
+
+---@class HermesSessionMessageChunk: HermesSessionNotification
+---@field update { sessionUpdate: "session_message_chunk", messageId: string, content: HermesTextChunk|HermesImageChunk|HermesAudioChunk|HermesResourceChunk|HermesResourceLinkChunk }
 
 ---@alias HermesToolCallKind "Read"|"Edit"|"Delete"|"Move"|"Search"|"Execute"|"Think"|"Fetch"|"SwitchMode"|"Other"
 
@@ -412,7 +446,12 @@
 ---@field type "terminal"
 ---@field terminalId string
 
----@alias HermesToolCallContent HermesToolCallContentBlock|HermesToolCallDiff|HermesToolCallTerminalRef
+---@class HermesToolCallSessionRef
+---@field type "session"
+---@field sessionId string
+---@field _meta? table
+
+---@alias HermesToolCallContent HermesToolCallContentBlock|HermesToolCallDiff|HermesToolCallTerminalRef|HermesToolCallSessionRef
 
 ---@class HermesToolCallLocation
 ---@field path string
@@ -549,6 +588,8 @@
 ---@field close boolean
 ---@field additionalDirectories boolean
 ---@field delete boolean
+---@field title boolean
+---@field options boolean
 
 ---@class HermesAgentCapabilities
 ---@field loadSession boolean
@@ -648,6 +689,26 @@
 ---@alias HermesModeUpdated ModeOption
 ---@alias HermesSessionModelUpdated ModelOption
 ---@alias HermesThoughtLevelUpdated ThoughtLevelOption
+---@alias HermesSpeeds ConfigOption[]
+---@alias HermesSpeedUpdated ConfigOption
+
+---@class HermesAuthenticationAccount
+---@field label string Account/credential label
+---@field description? string Short description (never credentials)
+---@field active? boolean Whether this account is currently used by default
+---@field name? string Display name of the user
+---@field email? string Email address
+---@field organization? string Organization/team/workspace
+
+---@class HermesAuthenticationStatus
+---@field state "authenticated"|"unauthenticated"|"not_required"|"unknown"|string
+---@field accounts? HermesAuthenticationAccount[]
+
+---@alias HermesAuthenticationStatusUpdate HermesAuthenticationStatus
+
+---@class HermesSessionOptions
+---@field configOptions? ConfigOption[] Config options the session would start with
+---@field modes? HermesSessionModes Mode state the session would start with
 -- luacov: enable
 
 -- ============================================================================
@@ -779,6 +840,8 @@ local Autocommand = {
 	AgentTextMessage = "AgentTextMessage",
 	AgentTextThought = "AgentTextThought",
 	Authenticated = "Authenticated",
+	AuthenticationStatus = "AuthenticationStatus",
+	AuthenticationStatusUpdate = "AuthenticationStatusUpdate",
 	AvailableCommands = "AvailableCommands",
 	CompactionSummaryChunk = "CompactionSummaryChunk",
 	CompactionUpdate = "CompactionUpdate",
@@ -809,10 +872,17 @@ local Autocommand = {
 	SessionDeleted = "SessionDeleted",
 	SessionForked = "SessionForked",
 	SessionLoaded = "SessionLoaded",
+	SessionMessage = "SessionMessage",
+	SessionMessageChunk = "SessionMessageChunk",
 	SessionModelUpdated = "SessionModelUpdated",
+	SessionOptions = "SessionOptions",
 	SessionResumed = "SessionResumed",
 	SessionsListed = "SessionsListed",
+	SessionTitleUpdated = "SessionTitleUpdated",
 	SessionUpdate = "SessionUpdate",
+	Speeds = "Speeds",
+	SpeedUpdated = "SpeedUpdated",
+	SubAgentUpdate = "SubAgentUpdate",
 	TerminalAuthentication = "TerminalAuthentication",
 	TerminalCreate = "TerminalCreate",
 	TerminalExit = "TerminalExit",

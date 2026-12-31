@@ -6,12 +6,13 @@ use agent_client_protocol::{
     v1::{
         ConnectionTo, Responder,
         schema::{
-            CompleteElicitationNotification, CreateElicitationRequest, CreateElicitationResponse,
-            CreateTerminalRequest, CreateTerminalResponse, ReadTextFileRequest,
-            ReadTextFileResponse, ReleaseTerminalRequest, ReleaseTerminalResponse,
-            RequestPermissionRequest, RequestPermissionResponse, SessionNotification,
-            TerminalOutputRequest, TerminalOutputResponse, WaitForTerminalExitRequest,
-            WaitForTerminalExitResponse, WriteTextFileRequest, WriteTextFileResponse,
+            AuthStatusUpdateNotification, CompleteElicitationNotification,
+            CreateElicitationRequest, CreateElicitationResponse, CreateTerminalRequest,
+            CreateTerminalResponse, ReadTextFileRequest, ReadTextFileResponse,
+            ReleaseTerminalRequest, ReleaseTerminalResponse, RequestPermissionRequest,
+            RequestPermissionResponse, SessionNotification, TerminalOutputRequest,
+            TerminalOutputResponse, WaitForTerminalExitRequest, WaitForTerminalExitResponse,
+            WriteTextFileRequest, WriteTextFileResponse,
         },
     },
 };
@@ -142,6 +143,16 @@ pub fn build_client(
                 move |notif: CompleteElicitationNotification, _cx: ConnectionTo<acp::Agent>| {
                     let handler = handler.clone();
                     async move { handler.elicitation_complete(notif).await }
+                }
+            },
+            on_receive_notification!(),
+        )
+        .on_receive_notification(
+            {
+                let handler = handler.clone();
+                move |notif: AuthStatusUpdateNotification, _cx: ConnectionTo<acp::Agent>| {
+                    let handler = handler.clone();
+                    async move { handler.authentication_status_update(notif).await }
                 }
             },
             on_receive_notification!(),

@@ -6,13 +6,13 @@ use agent_client_protocol::RawJsonRpcId;
 use agent_client_protocol::{
     Error, Result,
     v1::schema::{
-        CompleteElicitationNotification, CreateElicitationRequest, CreateElicitationResponse,
-        CreateTerminalRequest, CreateTerminalResponse, ElicitationMode, ElicitationScope,
-        ReadTextFileRequest, ReadTextFileResponse, ReleaseTerminalRequest, ReleaseTerminalResponse,
-        RequestPermissionRequest, RequestPermissionResponse, SessionId, SessionNotification,
-        SessionUpdate, TerminalExitStatus, TerminalOutputRequest, TerminalOutputResponse,
-        WaitForTerminalExitRequest, WaitForTerminalExitResponse, WriteTextFileRequest,
-        WriteTextFileResponse,
+        AuthStatusUpdateNotification, CompleteElicitationNotification, CreateElicitationRequest,
+        CreateElicitationResponse, CreateTerminalRequest, CreateTerminalResponse, ElicitationMode,
+        ElicitationScope, ReadTextFileRequest, ReadTextFileResponse, ReleaseTerminalRequest,
+        ReleaseTerminalResponse, RequestPermissionRequest, RequestPermissionResponse, SessionId,
+        SessionNotification, SessionUpdate, TerminalExitStatus, TerminalOutputRequest,
+        TerminalOutputResponse, WaitForTerminalExitRequest, WaitForTerminalExitResponse,
+        WriteTextFileRequest, WriteTextFileResponse,
     },
 };
 use async_channel::bounded;
@@ -113,6 +113,16 @@ impl Handler {
             .await?)
     }
 
+    pub async fn authentication_status_update(
+        &self,
+        notification: AuthStatusUpdateNotification,
+    ) -> Result<()> {
+        info!("Authentication status update: {:?}", notification);
+        Ok(self
+            .execute_autocommand(Commands::AuthenticationStatusUpdate, notification)
+            .await?)
+    }
+
     fn command_for_update(update: &SessionUpdate) -> Option<Commands> {
         match update {
             SessionUpdate::ToolCall(_) => Some(Commands::ToolCall),
@@ -127,6 +137,9 @@ impl Handler {
             SessionUpdate::Notice(_) => Some(Commands::Notice),
             SessionUpdate::CompactionUpdate(_) => Some(Commands::CompactionUpdate),
             SessionUpdate::CompactionSummaryChunk(_) => Some(Commands::CompactionSummaryChunk),
+            SessionUpdate::SubagentUpdate(_) => Some(Commands::SubAgentUpdate),
+            SessionUpdate::SessionMessage(_) => Some(Commands::SessionMessage),
+            SessionUpdate::SessionMessageChunk(_) => Some(Commands::SessionMessageChunk),
             SessionUpdate::SessionInfoUpdate(_) => Some(Commands::SessionUpdate),
             SessionUpdate::UserMessageChunk(_)
             | SessionUpdate::AgentMessageChunk(_)
@@ -191,6 +204,20 @@ impl Handler {
         let session_id = session_notification.session_id.to_string();
         let (command, hermes_notification) =
             self.process_notification(&session_notification).await?;
+        // Historical notifications replayed through `replay_session_notifications`
+        // must never populate live subagent mutation authorization.
+        if let SessionUpdate::SubagentUpdate(update) = &session_notification.update {
+            self.state
+                .lock()
+                .await
+                .upsert_subagent(self.agent.clone(), session_id.clone(), update);
+        }
+        if let SessionUpdate::ConfigOptionUpdate(update) = &session_notification.update {
+            let mut state = self.state.lock().await;
+            if let Some(details) = state.session_info.get_mut(&session_id) {
+                details.replace_config_options(update.config_options.clone());
+            }
+        }
 
         let state = self.state.lock().await;
         if !matches!(session_notification.update, SessionUpdate::Notice(_))
@@ -408,8 +435,9 @@ fn session_id_from_scope(scope: &ElicitationScope) -> String {
 mod tests {
     use super::*;
     use agent_client_protocol::v1::schema::{
-        Plan, PlanEntry, PlanEntryPriority, PlanEntryStatus, PlanRemoved, PlanUpdate,
-        PlanUpdateContent, SessionId,
+        ContentBlock, Plan, PlanEntry, PlanEntryPriority, PlanEntryStatus, PlanRemoved, PlanUpdate,
+        PlanUpdateContent, SessionId, SessionMessage, SessionMessageChunk, SubagentUpdate,
+        TextContent,
     };
     use pretty_assertions::assert_eq;
 
@@ -596,6 +624,36 @@ mod tests {
         assert_eq!(
             Handler::command_for_update(&notification.update),
             Some(Commands::Plan)
+        );
+    }
+
+    #[test]
+    fn command_for_subagent_update_maps_to_subagent_update() {
+        let update = SessionUpdate::SubagentUpdate(SubagentUpdate::new(SessionId::from("child")));
+        assert_eq!(
+            Handler::command_for_update(&update),
+            Some(Commands::SubAgentUpdate)
+        );
+    }
+
+    #[test]
+    fn command_for_session_message_maps_to_session_message() {
+        let update = SessionUpdate::SessionMessage(SessionMessage::new("msg-1"));
+        assert_eq!(
+            Handler::command_for_update(&update),
+            Some(Commands::SessionMessage)
+        );
+    }
+
+    #[test]
+    fn command_for_session_message_chunk_maps_to_session_message_chunk() {
+        let update = SessionUpdate::SessionMessageChunk(SessionMessageChunk::new(
+            "msg-1",
+            ContentBlock::Text(TextContent::new("hello")),
+        ));
+        assert_eq!(
+            Handler::command_for_update(&update),
+            Some(Commands::SessionMessageChunk)
         );
     }
 }

@@ -1,5 +1,6 @@
 pub mod agents;
 pub mod authenticate;
+pub mod authentication_status;
 pub mod cancel;
 pub mod close_session;
 pub mod config_options;
@@ -18,11 +19,15 @@ pub mod modes;
 pub mod prompt;
 pub mod respond;
 pub mod resume_session;
+pub mod session_options;
 pub mod set_config_option;
 pub mod set_mode;
 pub mod set_model;
+pub mod set_session_title;
+pub mod set_speed;
 pub mod set_thought_level;
 pub mod setup;
+pub mod speeds;
 pub mod system_prompt;
 pub mod thought_levels;
 
@@ -47,9 +52,12 @@ use nvim_oxi::{
 pub use prompt::*;
 pub use respond::*;
 pub use resume_session::*;
+pub use session_options::*;
 pub use set_config_option::*;
 pub use set_mode::*;
 pub use set_model::*;
+pub use set_session_title::*;
+pub use set_speed::*;
 pub use set_thought_level::*;
 pub use setup::*;
 pub use system_prompt::*;
@@ -187,10 +195,24 @@ impl Hermes {
         })
     }
 
+    fn authentication_status_method(&self) -> Object {
+        self.api_method(|api: Rc<RefCell<Api>>, _: ()| async move {
+            api.try_borrow()?.authentication_status().await
+        })
+    }
+
     fn config_options_method(&self) -> Object {
         self.api_method(|api: Rc<RefCell<Api>>, session_id: String| async move {
             api.try_borrow()?.config_options(session_id).await
         })
+    }
+
+    fn session_options_method(&self) -> Object {
+        self.api_method(
+            |api: Rc<RefCell<Api>>, args: SessionOptionsQueryArgs| async move {
+                api.try_borrow()?.session_options(args).await
+            },
+        )
     }
 
     fn set_config_option_method(&self) -> Object {
@@ -253,6 +275,26 @@ impl Hermes {
         )
     }
 
+    fn speeds_method(&self) -> Object {
+        self.api_method(|api: Rc<RefCell<Api>>, session_id: String| async move {
+            api.try_borrow()?.speeds(session_id).await
+        })
+    }
+
+    fn set_speed_method(&self) -> Object {
+        self.api_method(|api: Rc<RefCell<Api>>, args: SetSpeedArgs| async move {
+            api.try_borrow()?.set_speed(args).await
+        })
+    }
+
+    fn set_session_title_method(&self) -> Object {
+        self.api_method(
+            |api: Rc<RefCell<Api>>, args: SetSessionTitleArgs| async move {
+                api.try_borrow()?.set_session_title(args).await
+            },
+        )
+    }
+
     fn setup_method(&self) -> Object {
         self.api_method(|api: Rc<RefCell<Api>>, args: SetupArgs| async move {
             api.try_borrow()?.setup(args).await
@@ -287,16 +329,24 @@ impl From<Hermes> for Dictionary {
             ("logout", hermes.logout_method()),
             ("resume_session", hermes.resume_session_method()),
             ("config_options", hermes.config_options_method()),
+            ("session_options", hermes.session_options_method()),
             ("set_config_option", hermes.set_config_option_method()),
             ("modes", hermes.modes_method()),
             ("models", hermes.models_method()),
             ("model_configurations", hermes.model_configurations_method()),
             ("configure_model", hermes.configure_model_method()),
             ("authenticate", hermes.authenticate_method()),
+            (
+                "authentication_status",
+                hermes.authentication_status_method(),
+            ),
             ("set_mode", hermes.set_mode_method()),
             ("set_model", hermes.set_model_method()),
             ("thought_levels", hermes.thought_levels_method()),
             ("set_thought_level", hermes.set_thought_level_method()),
+            ("speeds", hermes.speeds_method()),
+            ("set_speed", hermes.set_speed_method()),
+            ("set_session_title", hermes.set_session_title_method()),
             ("setup", hermes.setup_method()),
             ("prompt", hermes.prompt_method()),
             ("respond", hermes.respond_method()),

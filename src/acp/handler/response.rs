@@ -2,11 +2,11 @@ use std::sync::Arc;
 
 use agent_client_protocol::RawJsonRpcId;
 use agent_client_protocol::v1::schema::{
-    AuthenticateResponse, CloseSessionResponse, DeleteSessionResponse, ExtResponse,
-    ForkSessionResponse, InitializeResponse, ListSessionsResponse, LoadSessionResponse,
-    LogoutResponse, NewSessionResponse, PromptResponse, ResumeSessionResponse, SessionConfigKind,
-    SessionConfigOption, SessionConfigOptionCategory, SetSessionConfigOptionResponse,
-    SetSessionModeResponse,
+    AuthStatusResponse, AuthenticateResponse, CloseSessionResponse, DeleteSessionResponse,
+    ExtResponse, ForkSessionResponse, InitializeResponse, ListSessionsResponse,
+    LoadSessionResponse, LogoutResponse, NewSessionResponse, PromptResponse, ResumeSessionResponse,
+    SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory, SessionOptionsResponse,
+    SetSessionConfigOptionResponse, SetSessionModeResponse, SetSessionTitleResponse,
 };
 use async_channel::bounded;
 use serde::Serialize;
@@ -36,6 +36,7 @@ impl Handler {
         info: InitializeResponse,
     ) -> Result<(), Error> {
         self.set_agent_info(agent.clone(), info.clone()).await;
+        self.state.lock().await.remove_subagents_for_agent(agent);
 
         let value = serde_json::json!({
             "protocolVersion": info.protocol_version.as_u16(),
@@ -58,9 +59,12 @@ impl Handler {
                     "close": info.agent_capabilities.session_capabilities.close.is_some(),
                     "additionalDirectories": info.agent_capabilities.session_capabilities.additional_directories.is_some(),
                     "delete": info.agent_capabilities.session_capabilities.delete.is_some(),
+                    "title": info.agent_capabilities.session_capabilities.title.is_some(),
+                    "options": info.agent_capabilities.session_capabilities.options.is_some(),
                 },
                 "auth": {
-                    "logout": info.agent_capabilities.auth.logout.is_some()
+                    "logout": info.agent_capabilities.auth.logout.is_some(),
+                    "status": info.agent_capabilities.auth.status.is_some()
                 },
             },
             // TODO: handle each type of auth method
@@ -95,6 +99,32 @@ impl Handler {
     #[instrument(level = "trace", skip(self))]
     pub async fn authenticated(&self, response: AuthenticateResponse) -> Result<(), Error> {
         self.execute_autocommand(Commands::Authenticated, response)
+            .await
+    }
+
+    #[instrument(level = "trace", skip(self))]
+    pub async fn authentication_status(&self, response: AuthStatusResponse) -> Result<(), Error> {
+        self.execute_autocommand(Commands::AuthenticationStatus, response)
+            .await
+    }
+
+    #[instrument(level = "trace", skip(self))]
+    pub async fn session_title_set(
+        &self,
+        session_id: String,
+        response: SetSessionTitleResponse,
+    ) -> Result<(), Error> {
+        let data = WithSessionId {
+            session_id,
+            inner: response,
+        };
+        self.execute_autocommand(Commands::SessionTitleUpdated, data)
+            .await
+    }
+
+    #[instrument(level = "trace", skip(self))]
+    pub async fn session_options(&self, response: SessionOptionsResponse) -> Result<(), Error> {
+        self.execute_autocommand(Commands::SessionOptions, response)
             .await
     }
 
@@ -139,38 +169,44 @@ impl Handler {
         session_id: &str,
         response: SetSessionConfigOptionResponse,
     ) -> Result<(), Error> {
-        let model_config_options = response.config_options.clone();
-        let model_config_ref = &model_config_options;
+        let config_options = response.config_options.clone();
+        let model_config_ref = &config_options;
 
-        let futures = response
-            .config_options
+        let futures = config_options
             .iter()
-            .filter_map(|option| {
-                let category = option.category.clone()?;
-                let SessionConfigKind::Select(select) = &option.kind else {
-                    return None;
-                };
-                Some((category, select.current_value.0.to_string()))
-            })
-            .map(async move |(category, current_value)| match category {
+            .filter_map(|option| option.category.clone().map(|category| (category, option)))
+            .map(async move |(category, option)| match category {
                 SessionConfigOptionCategory::Mode => {
+                    let SessionConfigKind::Select(select) = &option.kind else {
+                        return Ok(());
+                    };
                     self.session_mode_set(
                         session_id,
-                        &current_value,
+                        &select.current_value.0,
                         SetSessionModeResponse::default(),
                     )
                     .await
                 }
                 SessionConfigOptionCategory::Model => {
-                    self.session_model_set(session_id, &current_value).await
+                    let SessionConfigKind::Select(select) = &option.kind else {
+                        return Ok(());
+                    };
+                    self.session_model_set(session_id, &select.current_value.0)
+                        .await
                 }
                 SessionConfigOptionCategory::ThoughtLevel => {
-                    self.session_thought_level_set(session_id, &current_value)
+                    let SessionConfigKind::Select(select) = &option.kind else {
+                        return Ok(());
+                    };
+                    self.session_thought_level_set(session_id, &select.current_value.0)
                         .await
                 }
                 SessionConfigOptionCategory::ModelConfig => {
                     self.session_model_config_set(session_id, model_config_ref)
                         .await
+                }
+                SessionConfigOptionCategory::Speed => {
+                    self.session_speed_set(session_id, option).await
                 }
                 _ => Ok(()),
             })
@@ -297,6 +333,24 @@ impl Handler {
         }
     }
 
+    pub async fn session_speed_set(
+        &self,
+        session_id: &str,
+        option: &SessionConfigOption,
+    ) -> Result<(), Error> {
+        let exists = self
+            .state
+            .lock()
+            .await
+            .session_info
+            .contains_key(session_id);
+        if !exists {
+            return Err(Error::SessionNotFound(session_id.to_string()));
+        }
+        self.execute_autocommand(Commands::SpeedUpdated, option.clone())
+            .await
+    }
+
     #[instrument(level = "trace", skip(self))]
     pub async fn session_loaded(
         &self,
@@ -305,10 +359,12 @@ impl Handler {
     ) -> Result<(), Error> {
         let details = response.clone();
         let mut state = self.state.lock().await;
-        let session = NewSessionResponse::new(session_id)
+        let session = NewSessionResponse::new(session_id.clone())
             .modes(details.modes)
             .config_options(details.config_options);
         state.set_session_info(&session);
+        // Historical pre-response subagent updates must not authorize cancellation.
+        state.remove_subagent_subtree(&session_id);
         drop(state);
         self.execute_autocommand(Commands::SessionLoaded, response)
             .await
@@ -339,10 +395,12 @@ impl Handler {
     ) -> Result<(), Error> {
         let details = response.clone();
         let mut state = self.state.lock().await;
-        let session = NewSessionResponse::new(session_id)
+        let session = NewSessionResponse::new(session_id.clone())
             .modes(details.modes)
             .config_options(details.config_options);
         state.set_session_info(&session);
+        // Historical pre-response subagent updates must not authorize cancellation.
+        state.remove_subagent_subtree(&session_id);
         drop(state);
         self.execute_autocommand(Commands::SessionResumed, response)
             .await
@@ -363,6 +421,7 @@ impl Handler {
         let mut state = self.state.lock().await;
         state.session_info.remove(&session_id);
         state.prompt.remove(&session_id);
+        state.remove_subagent_subtree(&session_id);
         drop(state);
         Ok(())
     }
@@ -382,6 +441,7 @@ impl Handler {
         let mut state = self.state.lock().await;
         state.session_info.remove(&session_id);
         state.prompt.remove(&session_id);
+        state.remove_subagent_subtree(&session_id);
         drop(state);
         Ok(())
     }

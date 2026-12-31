@@ -100,6 +100,7 @@ fn test_custom_session_creation() -> Result<(), nvim_oxi::Error> {
         additional_directories: None,
         mcp_servers: None,
         system_prompt: None,
+        config_options: vec![],
     })?;
 
     let session = wait_for_session(Duration::from_secs(TIMEOUT_IN_SECONDS));
@@ -225,6 +226,7 @@ fn test_load_session() -> Result<(), nvim_oxi::Error> {
         additional_directories: None,
         mcp_servers: Vec::new(),
         system_prompt: None,
+        config_options: vec![],
     };
     load_session.call((session_id.clone(), Some(config)))?;
 
@@ -444,6 +446,7 @@ fn test_load_session_with_legacy_modes() -> Result<(), nvim_oxi::Error> {
         additional_directories: None,
         mcp_servers: Vec::new(),
         system_prompt: None,
+        config_options: vec![],
     };
     load_session.call((session_id.clone(), Some(config)))?;
 
@@ -509,6 +512,7 @@ fn test_load_session_with_config_options() -> Result<(), nvim_oxi::Error> {
         additional_directories: None,
         mcp_servers: Vec::new(),
         system_prompt: None,
+        config_options: vec![],
     };
     load_session.call((session_id.clone(), Some(config)))?;
 
@@ -575,6 +579,7 @@ fn test_load_session_then_set_mode_uses_legacy_path() -> Result<(), nvim_oxi::Er
         additional_directories: None,
         mcp_servers: Vec::new(),
         system_prompt: None,
+        config_options: vec![],
     };
     load_session.call((session_id.clone(), Some(config)))?;
     wait_for_loaded_session(Duration::from_secs(TIMEOUT_IN_SECONDS))?;
@@ -650,6 +655,7 @@ fn test_load_session_then_set_mode_uses_config_path() -> Result<(), nvim_oxi::Er
         additional_directories: None,
         mcp_servers: Vec::new(),
         system_prompt: None,
+        config_options: vec![],
     };
     load_session.call((session_id.clone(), Some(config)))?;
     wait_for_loaded_session(Duration::from_secs(TIMEOUT_IN_SECONDS))?;
@@ -857,6 +863,7 @@ fn test_resume_session() -> Result<(), nvim_oxi::Error> {
         additional_directories: None,
         mcp_servers: Vec::new(),
         system_prompt: None,
+        config_options: vec![],
     };
     resume_session.call((session_id.clone(), Some(config)))?;
 
@@ -943,6 +950,7 @@ fn test_resume_session_replays_history() -> Result<(), nvim_oxi::Error> {
         additional_directories: None,
         mcp_servers: Vec::new(),
         system_prompt: None,
+        config_options: vec![],
     };
     load_session.call((session_id.to_string(), Some(config)))?;
 

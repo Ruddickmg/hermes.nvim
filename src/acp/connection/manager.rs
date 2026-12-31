@@ -13,7 +13,7 @@ use agent_client_protocol::v1::schema::{
     ClientSessionCapabilities, CompactionCapabilities, ElicitationCapabilities,
     ElicitationFormCapabilities, ElicitationUrlCapabilities, FileSystemCapabilities,
     Implementation, InitializeRequest, NoticeCapabilities, PlanCapabilities,
-    SessionConfigOptionsCapabilities,
+    SessionConfigOptionsCapabilities, SubagentCapabilities,
 };
 use async_lock::Mutex;
 use serde::{Deserialize, Serialize};
@@ -412,6 +412,16 @@ fn build_session_capabilities(
     }
 }
 
+fn subagents_supported() -> bool {
+    autocmd_listeners_attached(Commands::SubAgentUpdate)
+        || autocmd_listeners_attached(Commands::SessionMessage)
+        || autocmd_listeners_attached(Commands::SessionMessageChunk)
+}
+
+fn build_subagents_capabilities(listener_attached: bool) -> Option<SubagentCapabilities> {
+    listener_attached.then(SubagentCapabilities::new)
+}
+
 pub struct ConnectionManager {
     connection: HashMap<String, Connection>,
     state: Arc<Mutex<PluginState>>,
@@ -506,12 +516,14 @@ impl ConnectionManager {
                     || autocmd_listeners_attached(Commands::CompactionSummaryChunk),
                 autocmd_listeners_attached(Commands::Notice),
             ))
-            .plan(PlanCapabilities::new());
+            .plan(PlanCapabilities::new())
+            .subagents(build_subagents_capabilities(subagents_supported()));
 
         let init_config = InitializeRequest::new(ProtocolVersion::LATEST)
             .client_info(Implementation::new("hermes", env!("CARGO_PKG_VERSION")).title("Hermes"))
             .client_capabilities(client_capabilities);
 
+        let handler = Arc::new(handler.set_agent(agent.clone()));
         let thread_agent = agent.clone();
         trace!("Starting agent communication in new thread");
 
@@ -1217,5 +1229,25 @@ mod tests {
         let capabilities = ClientCapabilities::new().plan(PlanCapabilities::new());
         let value = serde_json::to_value(capabilities).unwrap();
         assert_eq!(value["plan"], serde_json::json!({}));
+    }
+
+    #[test]
+    fn subagents_capabilities_advertised_when_listener_attached() {
+        assert_eq!(
+            build_subagents_capabilities(true),
+            Some(SubagentCapabilities::new())
+        );
+    }
+
+    #[test]
+    fn subagents_capabilities_omitted_without_listener() {
+        assert_eq!(build_subagents_capabilities(false), None);
+    }
+
+    #[test]
+    fn client_capabilities_advertise_subagents_when_supported() {
+        let capabilities = ClientCapabilities::new().subagents(build_subagents_capabilities(true));
+        let value = serde_json::to_value(capabilities).unwrap();
+        assert_eq!(value["subagents"], serde_json::json!({}));
     }
 }

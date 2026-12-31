@@ -276,7 +276,36 @@ Autocommand triggered: ~
     TerminalAuthentication - Terminal auth method selected (authenticate())
 
 -------------------------------------------------------------------------------
-4.6 LIST SESSIONS                                     *hermes-list-sessions*
+4.6 AUTHENTICATION STATUS                                      *hermes-authentication-status*
+
+*hermes.authentication_status()*                      Query current authentication status
+
+Queries the agent for its current authentication state. Requires the agent to
+advertise `agentCapabilities.auth.status`.
+
+Example: >
+    local hermes = require("hermes")
+    local Autocommand = hermes.Autocommand
+
+    hermes.authentication_status()
+
+    vim.api.nvim_create_autocmd("User", {
+        group = "hermes",
+        pattern = Autocommand.AuthenticationStatus,
+        callback = function(args)
+            ---@type HermesAuthenticationStatus
+            local status = args.data
+            print(status.state)
+        end
+    })
+<
+
+Autocommands triggered: ~
+    AuthenticationStatus - Authentication status snapshot (authentication_status())
+    AuthenticationStatusUpdate - Agent-pushed authentication status update
+
+-------------------------------------------------------------------------------
+4.7 LIST SESSIONS                                     *hermes-list-sessions*
 
 *hermes.list_sessions()*                                   List all sessions
 
@@ -336,6 +365,10 @@ Options: ~
                      `content` = string[]). Requires agent capability
                      `sessionCapabilities.systemPrompt`; re-send on
                      load/resume (Hermes does not persist it)
+    • options: Initial config option values as an array of `{ id, value }`
+               tables. Requires agent capability
+               `sessionCapabilities.options`; the setup response supplies
+               the authoritative values
     • cancel: Cancel session(s) before deleting them (default: true,
               delete_session only)
 
@@ -409,13 +442,45 @@ Autocommands triggered: ~
 *hermes.configure_model()*                  Configure model option
 *hermes.set_thought_level()*                Set thought level
 *hermes.thought_levels()*                   List thought levels
+*hermes.set_speed()*                        Set session speed (boolean or value ID)
+*hermes.speeds()*                           List speed config options
 *hermes.config_options()*                   List all configuration options
+*hermes.session_options()*                  Query starting config options and modes
 *hermes.set_config_option()*                Set any configuration option
+*hermes.set_session_title()*                Set session title
 
 hermes.cancel() cancels the current operation of the agent (e.g., stop
 generating text, stop a tool call in progress, etc). The argument may be a
 session ID, or the requestId of a pending incoming request (from a
-PermissionRequest/ReadTextFile/etc. autocommand payload).
+PermissionRequest/ReadTextFile/etc. autocommand payload). A subagent session ID
+is accepted only if the agent granted `cancel` in its SubAgentUpdate
+capabilities.
+
+Subagent sessions (https://agentclientprotocol.com/rfds/subagents) deliver
+SubAgentUpdate, SessionMessage, and SessionMessageChunk autocommands with raw
+ACP SessionUpdate payloads. Hermes advertises the `subagents` client capability
+only when at least one of those autocommands has a listener. Child session
+notifications reuse the standard `sessionId`/`promptId` envelope; Hermes assigns
+a stable synthetic `promptId` for each child `sessionId`.
+
+Example: >
+    local hermes = require("hermes")
+    local Autocommand = hermes.Autocommand
+
+    vim.api.nvim_create_autocmd("User", {
+        group = "hermes",
+        pattern = Autocommand.SubAgentUpdate,
+        callback = function(args)
+            ---@type HermesSubAgentUpdate
+            local data = args.data
+            local child_id = data.update.sessionId
+            if data.update.capabilities and data.update.capabilities.cancel then
+                -- The agent permits cancelling this child session
+                -- hermes.cancel(child_id)
+            end
+        end
+    })
+<
 
 set_mode/set_model/set_thought_level take a session ID and the mode/model/
 thought level ID. modes()/models()/thought_levels() fire the corresponding
@@ -424,11 +489,37 @@ returning it. configure_model() takes a session ID and a table with `id` and
 `value` keys. model_configurations() fires an autocommand with an array of
 model configuration options.
 
+set_speed() takes a session ID and a boolean (`true` = faster) or a string
+speed value ID, resolving the agent's `speed` option automatically. speeds()
+fires the Speeds autocommand with an array of ConfigOption payloads tagged
+`category = "speed"`; set_speed() fires the SpeedUpdated autocommand with the
+updated ConfigOption.
+
 config_options() takes a session ID and fires an autocommand with the
 configuration options for that session.
 
+session_options() queries the config options and mode state a session would
+start with, without creating or resuming it. It takes an optional table with
+`cwd` (defaults to the project root), `additional_directories`, and
+`session_id`. It requires `agentCapabilities.sessionCapabilities.options`;
+`additional_directories` requires `sessionCapabilities.additionalDirectories`,
+and `session_id` requires load, resume, or fork support. It fires the
+SessionOptions autocommand with `{ configOptions?, modes? }`.
+
+create_session(), load_session(), and resume_session() accept an `options` array
+of `{ id, value }` tables to set initial config option values. `options` is only
+sent when the agent advertises `sessionCapabilities.options`; the setup response
+supplies the authoritative current values.
+
 set_config_option() takes a session ID and a table with `id` and `value` keys.
 `value` is a string for select options and a boolean for boolean options.
+
+set_session_title() takes a session ID and a new title, and requires the agent
+to advertise `agentCapabilities.sessionCapabilities.title`. The session does
+not need to be loaded. It fires the SessionTitleUpdated autocommand with
+`{ sessionId, title }`, where `title` is the persisted title returned by the
+agent (which may be normalized). Agents may also send a `session_info_update`
+notification with the new title, delivered via the SessionUpdate autocommand.
 
 Example: >
     -- Cancel current operation
@@ -444,12 +535,20 @@ Example: >
     -- Toggle a boolean option
     require("hermes").set_config_option(session_id,
         { id = "brave_mode", value = true })
+
+    -- Set speed (boolean fast-mode toggle or select speed value ID)
+    require("hermes").set_speed(session_id, true)
+    require("hermes").set_speed(session_id, "ultrafast")
+
+    -- Set session title
+    require("hermes").set_session_title(session_id, "Investigate OAuth timeout")
 <
 
 Autocommands triggered: ~
     ModeUpdated, Modes, SessionModelUpdated, Models, ModelConfigurations,
     ModelConfigurationUpdated, ThoughtLevelUpdated, ThoughtLevels,
-    ConfigOptions, ConfigurationUpdated
+    SpeedUpdated, Speeds, ConfigOptions, SessionOptions,
+    ConfigurationUpdated, SessionTitleUpdated
 
 -------------------------------------------------------------------------------
 4.10 RESPONDING TO REQUESTS                         *hermes-respond*
@@ -808,6 +907,8 @@ notifications sourced from the agent.
 *AgentTextMessage*              A text message from the agent
 *AgentTextThought*              Textual thought/reasoning from the agent
 *Authenticated*                 Authentication completed (authenticate())
+*AuthenticationStatus*                    Authentication status snapshot (authentication_status())
+*AuthenticationStatusUpdate*              Agent-pushed authentication status update
 *AvailableCommands*             Available commands are updated
 *CompactionSummaryChunk*        Streamed chunk of a compaction summary
 *CompactionUpdate*              Status update for a context compaction
@@ -847,12 +948,24 @@ notifications sourced from the agent.
 *SessionDeleted*                Session deleted (delete_session())
 *SessionForked*                 Session forked successfully (fork_session())
 *SessionLoaded*                 Session loaded successfully (load_session())
+*SessionMessage*                Complete message upsert in a session transcript
+                                 (subagent sessions)
+*SessionMessageChunk*           Streamed content block appended to a message
+                                 (subagent sessions)
 *SessionModelUpdated*           Session model updated (set_model())
+*SessionOptions*                Starting config options and modes
+                                 (session_options())
 *SessionResumed*                Session resumed successfully
                                  (resume_session())
 *SessionsListed*                Session list received (list_sessions())
+*SessionTitleUpdated*           Session title set (set_session_title())
 *SessionUpdate*                 Session metadata updated (title, timestamps,
                                  etc)
+*Speeds*                        Available speed config options retrieved
+                                 (speeds())
+*SpeedUpdated*                  Session speed updated (set_speed())
+*SubAgentUpdate*                Agent announces or updates an owned child
+                                 session (subagent sessions)
 *TerminalAuthentication*        Terminal auth method selected, run it in a
                                  terminal (authenticate())
 *TerminalCreate*                Agent requests to create a terminal

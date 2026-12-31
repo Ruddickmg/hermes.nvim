@@ -40,6 +40,7 @@ pub struct Handler {
     pub connection_manager: Arc<Mutex<ConnectionManager>>,
     pub channel: NvimMessenger<NvimHandleArgs>,
     pub state: Arc<Mutex<PluginState>>,
+    pub agent: Assistant,
 }
 
 impl Handler {
@@ -131,7 +132,17 @@ impl Handler {
             channel,
             state,
             connection_manager,
+            agent: Assistant::default(),
         })
+    }
+
+    pub fn set_agent(&self, agent: Assistant) -> Self {
+        Self {
+            channel: self.channel.clone(),
+            state: self.state.clone(),
+            connection_manager: self.connection_manager.clone(),
+            agent,
+        }
     }
 
     #[instrument(level = "trace", skip(self))]
